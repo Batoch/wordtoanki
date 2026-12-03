@@ -1,37 +1,37 @@
 # ⚡ Word to Anki HTML Converter
 
-Petit outil web (une seule page HTML, sans dépendance) qui convertit un tableau ou du texte copié depuis **Microsoft Word** en HTML propre, prêt à être collé dans l'éditeur HTML d'une carte **Anki**.
+A small web tool (a single HTML page, no dependencies) that converts tables or text copied from **Microsoft Word** into clean HTML, ready to paste into the HTML editor of an **Anki** card.
 
-👉 **En ligne : [wordtoanki.batoch.fr](https://wordtoanki.batoch.fr)**
+👉 **Live: [wordtoanki.batoch.fr](https://wordtoanki.batoch.fr)**
 
-## Fonctionnalités
+## Features
 
-- **Collage riche** : récupère le HTML brut du presse-papiers (et pas seulement le texte).
-- **Nettoyage du HTML Word** : supprime les styles `mso-*`, les attributs `class`, les commentaires conditionnels Word et les `<span>` vides.
-- **Tableaux** : ajoute automatiquement un style de bordure lisible (`border-collapse`, largeur 100 %).
-- **Mode Enhanced** : en plus du nettoyage, force `margin-bottom: 0cm` sur tous les paragraphes pour des cartes plus compactes.
-- **Auto-convert** au collage (Standard ou Enhanced, via les mini-interrupteurs sur les boutons).
-- **Auto-copy** : le résultat est copié directement dans le presse-papiers.
-- **Auto-paste** (optionnel) : un clic dans la zone d'entrée lit le presse-papiers (le navigateur demande l'autorisation).
+- **Rich paste**: grabs the raw HTML from the clipboard (not just plain text).
+- **Word HTML cleanup**: strips `mso-*` styles, `class` attributes, Word conditional comments and empty `<span>`s.
+- **Tables**: automatically adds a readable border style (`border-collapse`, 100% width).
+- **Enhanced mode**: on top of the cleanup, forces `margin-bottom: 0cm` on every paragraph for more compact cards.
+- **Auto-convert** on paste (Standard or Enhanced, via the mini toggles on the buttons).
+- **Auto-copy**: the result goes straight to your clipboard.
+- **Auto-paste** (optional): clicking the input area reads the clipboard (the browser will ask for permission).
 
-## Utilisation
+## Usage
 
-1. Copier le tableau / texte dans Word.
-2. Coller (`Ctrl` + `V`) dans la zone **Input** de la page.
-3. Le HTML nettoyé apparaît dans **Output** et est copié automatiquement.
-4. Dans Anki, ouvrir l'éditeur HTML du champ (`Ctrl` + `Shift` + `X`) et coller.
+1. Copy the table / text in Word.
+2. Paste (`Ctrl` + `V`) into the **Input** area of the page.
+3. The cleaned HTML appears in **Output** and is copied automatically.
+4. In Anki, open the field's HTML editor (`Ctrl` + `Shift` + `X`) and paste.
 
-### Raccourcis
+### Shortcuts
 
-| Raccourci | Action |
+| Shortcut | Action |
 |---|---|
-| `Ctrl` + `Enter` | Conversion standard |
-| `Ctrl` + `Shift` + `Enter` | Conversion Enhanced |
+| `Ctrl` + `Enter` | Standard conversion |
+| `Ctrl` + `Shift` + `Enter` | Enhanced conversion |
 
-## Utilisation hors ligne
+## Offline use
 
-Tout tourne dans le navigateur, aucune donnée n'est envoyée. Il suffit de télécharger `index.html` et de l'ouvrir localement.
+Everything runs in the browser; no data is sent anywhere. Just download `index.html` and open it locally.
 
-## Hébergement
+## Hosting
 
-Le site est servi par **GitHub Pages** depuis la branche `main` (racine du dépôt), avec le domaine personnalisé défini dans le fichier `CNAME`.
+The site is served by **GitHub Pages** from the `main` branch (repository root), with the custom domain set in the `CNAME` file.
