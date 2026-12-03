@@ -4,570 +4,133 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Word to Anki HTML Converter</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
-
-        .container {
-            background: white;
-            border-radius: 16px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            padding: 32px;
-            max-width: 950px;
-            width: 100%;
-        }
-
-        h1 {
-            color: #333;
-            margin-bottom: 24px;
-            font-size: 28px;
-            text-align: center;
-        }
-
-        /* Settings Bar */
-        .settings-bar {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            padding: 16px;
-            background: #f5f7fa;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            gap: 15px;
-        }
-
-        .toggles-wrapper {
-            display: flex;
-            gap: 20px;
-            flex-wrap: wrap;
-        }
-
-        .toggle-container {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .toggle-label {
-            font-weight: 600;
-            color: #555;
-            font-size: 13px;
-        }
-
-        /* Standard Toggle Switch */
-        .toggle-switch {
-            position: relative;
-            width: 44px;
-            height: 24px;
-            background: #ccc;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: background 0.3s;
-        }
-
-        .toggle-switch.active { background: #667eea; }
-        .toggle-switch.paste-active { background: #FF512F; }
-
-        .toggle-slider {
-            position: absolute;
-            top: 2px;
-            left: 2px;
-            width: 20px;
-            height: 20px;
-            background: white;
-            border-radius: 50%;
-            transition: transform 0.3s;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-        }
-
-        .toggle-switch.active .toggle-slider, 
-        .toggle-switch.paste-active .toggle-slider {
-            transform: translateX(20px);
-        }
-
-        /* Mini Toggle for Buttons */
-        .mini-toggle {
-            display: inline-block;
-            width: 34px;
-            height: 18px;
-            background: rgba(0,0,0,0.2);
-            border-radius: 9px;
-            position: relative;
-            margin-left: 8px;
-            cursor: pointer;
-            vertical-align: middle;
-        }
-        
-        .mini-toggle.active {
-            background: rgba(255,255,255,0.9);
-        }
-
-        .mini-slider {
-            position: absolute;
-            top: 2px;
-            left: 2px;
-            width: 14px;
-            height: 14px;
-            background: white;
-            border-radius: 50%;
-            transition: transform 0.2s;
-        }
-        
-        .mini-toggle.active .mini-slider {
-            transform: translateX(16px);
-            background: #333; /* Contrast color when active */
-        }
-
-        /* Buttons with embedded toggles */
-        .btn-content-wrapper {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-        }
-
-        .status {
-            font-size: 13px;
-            color: #666;
-            padding: 4px 12px;
-            background: white;
-            border-radius: 4px;
-            white-space: nowrap;
-        }
-
-        .status.success { color: #10b981; font-weight: 600; }
-        .status.error { color: #ef4444; font-weight: 600; }
-
-        /* Input/Output Areas */
-        .editor-section {
-            margin-bottom: 20px;
-        }
-
-        .section-label {
-            font-weight: 600;
-            color: #555;
-            margin-bottom: 8px;
-            font-size: 14px;
-            display: flex;
-            justify-content: space-between;
-        }
-
-        #input-div {
-            width: 100%;
-            min-height: 180px;
-            max-height: 400px;
-            overflow-y: auto;
-            padding: 16px;
-            border: 2px solid #e5e7eb;
-            border-radius: 8px;
-            font-size: 14px;
-            background: #fafafa;
-            transition: border-color 0.2s;
-            outline: none;
-        }
-
-        #input-div:focus {
-            border-color: #667eea;
-            background: white;
-        }
-
-        #input-div:empty:before {
-            content: attr(data-placeholder);
-            color: #9ca3af;
-        }
-
-        #output {
-            width: 100%;
-            min-height: 180px;
-            padding: 16px;
-            border: 2px solid #e5e7eb;
-            border-radius: 8px;
-            font-size: 13px;
-            font-family: 'Courier New', monospace;
-            background: #f0fdf4;
-            resize: vertical;
-        }
-
-        /* Buttons */
-        .button-group {
-            display: flex;
-            gap: 12px;
-            margin-top: 20px;
-        }
-
-        button {
-            flex: 1;
-            padding: 12px 16px;
-            border: none;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            white-space: nowrap;
-            position: relative;
-        }
-
-        .btn-primary { background: #667eea; color: white; }
-        .btn-primary:hover { background: #5568d3; }
-
-        .btn-enhanced { 
-            background: linear-gradient(135deg, #FF512F 0%, #DD2476 100%);
-            color: white;
-        }
-        .btn-enhanced:hover { 
-            box-shadow: 0 4px 15px rgba(221, 36, 118, 0.3);
-        }
-
-        .btn-secondary { background: #f3f4f6; color: #555; }
-        .btn-secondary:hover { background: #e5e7eb; }
-
-        .btn-copy { background: #10b981; color: white; }
-        .btn-copy:hover { background: #059669; }
-
-        /* Keyboard Tip */
-        .keyboard-hint {
-            text-align: center;
-            margin-top: 24px;
-            font-size: 12px;
-            color: #888;
-            background: #f9fafb;
-            padding: 10px;
-            border-radius: 8px;
-            border: 1px dashed #ddd;
-        }
-        
-        .key {
-            background: #fff;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            padding: 2px 6px;
-            font-family: monospace;
-            font-size: 11px;
-            color: #555;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-        }
-    </style>
+    <meta name="description" content="Paste a table or text from Microsoft Word and get clean HTML for your Anki cards. Runs entirely in your browser, works offline.">
+    <meta name="theme-color" content="#667eea" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1e1b3a" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="stylesheet" href="style.css">
+    <script>
+        // Apply the saved theme before the first paint (avoids a flash).
+        try {
+            const t = localStorage.getItem('w2a.theme');
+            if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        } catch (e) { /* storage unavailable */ }
+    </script>
 </head>
 <body>
-    <div class="container">
-        <h1>⚡ Word to Anki HTML Converter</h1>
-        
-        <div class="settings-bar">
+    <main class="container">
+        <header class="app-header">
+            <h1><span aria-hidden="true">⚡</span> Word to Anki HTML Converter</h1>
+            <button type="button" class="icon-btn" id="themeBtn" aria-label="Theme: automatic" title="Theme: automatic">
+                <span aria-hidden="true" id="themeIcon">🌓</span>
+            </button>
+        </header>
+
+        <section class="settings-bar" aria-label="Settings">
             <div class="toggles-wrapper">
-                <!-- Auto Copy Toggle -->
-                <div class="toggle-container">
-                    <div class="toggle-switch active" id="autoCopyToggle">
-                        <div class="toggle-slider"></div>
-                    </div>
-                    <span class="toggle-label">Auto-copy output</span>
-                </div>
-
-                <!-- Auto Paste Toggle -->
-                <div class="toggle-container">
-                    <div class="toggle-switch" id="autoPasteToggle">
-                        <div class="toggle-slider"></div>
-                    </div>
-                    <span class="toggle-label">Auto-paste input (Click)</span>
-                </div>
+                <label class="switch">
+                    <input type="checkbox" role="switch" id="autoCopy" checked>
+                    <span class="track" aria-hidden="true"></span>
+                    <span>Auto-copy output</span>
+                </label>
+                <label class="switch switch-paste">
+                    <input type="checkbox" role="switch" id="autoPaste" aria-describedby="autoPasteHint">
+                    <span class="track" aria-hidden="true"></span>
+                    <span>Auto-paste on click</span>
+                </label>
+                <span class="sr-only" id="autoPasteHint">When the input is empty, clicking it reads the clipboard.</span>
             </div>
-            <div class="status" id="status">Ready</div>
-        </div>
+            <div class="status" id="status" role="status" aria-live="polite">Ready</div>
+        </section>
+
+        <details class="options" id="optionsPanel">
+            <summary>Cleaning options</summary>
+            <fieldset>
+                <legend class="sr-only">Cleaning options</legend>
+                <label><input type="checkbox" data-option="removeFonts"> Remove fonts</label>
+                <label><input type="checkbox" data-option="removeFontSizes"> Remove font sizes</label>
+                <label><input type="checkbox" data-option="removeColors"> Remove text colors</label>
+                <label><input type="checkbox" data-option="removeHighlights"> Remove highlights &amp; backgrounds</label>
+                <label><input type="checkbox" data-option="keepBold"> Keep bold</label>
+                <label><input type="checkbox" data-option="keepItalic"> Keep italic</label>
+                <label><input type="checkbox" data-option="keepUnderline"> Keep underline</label>
+                <label><input type="checkbox" data-option="tableBorders"> Add table borders</label>
+            </fieldset>
+            <button type="button" class="link-btn" id="resetOptions">Reset to defaults</button>
+        </details>
 
         <div class="editor-section">
-            <label class="section-label">
-                <span>📝 Input (Word Table)</span>
-            </label>
-            <div id="input-div" contenteditable="true" data-placeholder="Click here or press Ctrl+V to paste..."></div>
+            <div class="section-label">
+                <label id="inputLabel" for="input-div">📝 Input (Word table or text)</label>
+            </div>
+            <div id="input-div" contenteditable="true" role="textbox" aria-multiline="true"
+                 aria-labelledby="inputLabel" tabindex="0"
+                 data-placeholder="Click here and paste (Ctrl+V)…"></div>
         </div>
 
         <div class="button-group">
-            <!-- Standard Convert + Auto Toggle -->
-            <button class="btn-primary" id="convertBtn">
-                <div class="btn-content-wrapper">
-                    Convert 
-                    <div class="mini-toggle active" id="autoConvertStandard" title="Auto-convert on paste">
-                        <div class="mini-slider"></div>
-                    </div>
+            <div class="convert-group">
+                <button type="button" class="btn btn-primary" id="convertBtn">Convert</button>
+                <label class="mini-switch" title="Convert automatically when you paste">
+                    <input type="checkbox" role="switch" id="autoStandard" aria-label="Auto-convert on paste (standard)">
+                    <span class="track" aria-hidden="true"></span>
+                    <span class="mini-label" aria-hidden="true">auto</span>
+                </label>
+            </div>
+            <div class="convert-group enhanced">
+                <button type="button" class="btn btn-enhanced" id="enhancedBtn"
+                        title="Standard conversion + no space after paragraphs">Enhanced</button>
+                <label class="mini-switch" title="Enhanced-convert automatically when you paste">
+                    <input type="checkbox" role="switch" id="autoEnhanced" aria-label="Auto-convert on paste (enhanced)">
+                    <span class="track" aria-hidden="true"></span>
+                    <span class="mini-label" aria-hidden="true">auto</span>
+                </label>
+            </div>
+            <button type="button" class="btn btn-secondary" id="clearBtn">Clear all</button>
+        </div>
+
+        <div class="warning" id="imageWarning" role="alert" hidden></div>
+
+        <div class="results">
+            <div class="editor-section">
+                <div class="section-label">
+                    <label for="output">✨ Output (Anki HTML)</label>
+                    <span class="size-info" id="sizeInfo"></span>
                 </div>
-            </button>
+                <textarea id="output" readonly spellcheck="false" placeholder="Converted HTML will appear here…"></textarea>
+                <button type="button" class="btn btn-copy" id="copyBtn">Copy to clipboard</button>
+            </div>
 
-            <!-- Enhanced Convert + Auto Toggle -->
-            <button class="btn-enhanced" id="enhancedBtn">
-                <div class="btn-content-wrapper">
-                    Enhanced
-                    <div class="mini-toggle" id="autoConvertEnhanced" title="Auto-enhanced-convert on paste">
-                        <div class="mini-slider"></div>
-                    </div>
+            <div class="editor-section">
+                <div class="section-label">
+                    <span id="previewLabel">👁️ Preview (Anki card)</span>
+                    <label class="switch small">
+                        <input type="checkbox" role="switch" id="previewNight">
+                        <span class="track" aria-hidden="true"></span>
+                        <span>Night mode</span>
+                    </label>
                 </div>
-            </button>
-            
-            <button class="btn-secondary" id="clearBtn">Clear All</button>
+                <iframe id="preview" title="Preview of the card in Anki" sandbox="" aria-labelledby="previewLabel"></iframe>
+            </div>
         </div>
 
-        <div class="editor-section">
-            <label class="section-label">✨ Output (Anki HTML)</label>
-            <textarea id="output" readonly placeholder="Converted HTML will appear here..."></textarea>
-        </div>
+        <p class="keyboard-hint">
+            💡 <b>Shortcuts:</b>
+            <kbd class="mod-key">Ctrl</kbd> + <kbd>Enter</kbd> standard convert
+            <span class="sep" aria-hidden="true">|</span>
+            <kbd class="mod-key">Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd> enhanced convert
+        </p>
 
-        <div class="button-group">
-            <button class="btn-copy" id="copyBtn">Copy to Clipboard</button>
-        </div>
+        <footer class="footer">
+            Everything runs in your browser — nothing is uploaded.
+            <a href="https://github.com/Batoch/wordtoanki">Source on GitHub</a>
+        </footer>
+    </main>
 
-        <div class="keyboard-hint">
-            💡 <b>Shortcuts:</b> Press <span class="key">Ctrl</span> + <span class="key">Enter</span> for Standard Convert &nbsp;|&nbsp; 
-            Press <span class="key">Ctrl</span> + <span class="key">Shift</span> + <span class="key">Enter</span> for Enhanced Convert
-        </div>
-    </div>
-
-    <script>
-        const inputDiv = document.getElementById('input-div');
-        const output = document.getElementById('output');
-        const convertBtn = document.getElementById('convertBtn');
-        const enhancedBtn = document.getElementById('enhancedBtn');
-        const clearBtn = document.getElementById('clearBtn');
-        const copyBtn = document.getElementById('copyBtn');
-        const status = document.getElementById('status');
-
-        // Toggles
-        const autoCopyToggle = document.getElementById('autoCopyToggle');
-        const autoPasteToggle = document.getElementById('autoPasteToggle');
-        const autoConvertStandard = document.getElementById('autoConvertStandard');
-        const autoConvertEnhanced = document.getElementById('autoConvertEnhanced');
-
-        // State
-        let state = {
-            autoCopy: true,
-            autoPaste: false,
-            autoConvert: 'standard', // 'none', 'standard', 'enhanced'
-            capturedHtml: ''
-        };
-
-        autoConvertStandard.classList.add('active');
-        autoConvertEnhanced.classList.remove('active');
-
-        // --- Toggle Handlers ---
-        
-        autoCopyToggle.addEventListener('click', () => {
-            state.autoCopy = !state.autoCopy;
-            autoCopyToggle.classList.toggle('active');
-            updateStatus(state.autoCopy ? 'Auto-copy enabled' : 'Auto-copy disabled');
-        });
-
-        autoPasteToggle.addEventListener('click', () => {
-            state.autoPaste = !state.autoPaste;
-            autoPasteToggle.classList.toggle('paste-active');
-            updateStatus(state.autoPaste ? 'Auto-paste enabled' : 'Auto-paste disabled');
-        });
-
-        // Auto Convert Toggles (Mutually Exclusive)
-        autoConvertStandard.addEventListener('click', (e) => {
-            e.stopPropagation(); // Prevent button click
-            if (state.autoConvert === 'standard') {
-                state.autoConvert = 'none';
-                autoConvertStandard.classList.remove('active');
-            } else {
-                state.autoConvert = 'standard';
-                autoConvertStandard.classList.add('active');
-                // Disable enhanced if active
-                state.autoConvertEnhanced = false;
-                autoConvertEnhanced.classList.remove('active');
-            }
-        });
-
-        autoConvertEnhanced.addEventListener('click', (e) => {
-            e.stopPropagation(); // Prevent button click
-            if (state.autoConvert === 'enhanced') {
-                state.autoConvert = 'none';
-                autoConvertEnhanced.classList.remove('active');
-            } else {
-                state.autoConvert = 'enhanced';
-                autoConvertEnhanced.classList.add('active');
-                // Disable standard if active
-                state.autoConvertStandard = false;
-                autoConvertStandard.classList.remove('active');
-            }
-        });
-
-        // --- Logic ---
-
-        // 1. Paste & Click Handling
-        inputDiv.addEventListener('paste', (e) => {
-            // Delay slightly to let the paste happen, then run logic
-            // Or better, handle it manually to get full HTML control
-            e.preventDefault();
-            handlePasteData(e.clipboardData);
-        });
-
-        inputDiv.addEventListener('click', async () => {
-            if (!state.autoPaste) return;
-            try {
-                const clipboardItems = await navigator.clipboard.read();
-                for (const item of clipboardItems) {
-                    if (item.types.includes('text/html')) {
-                        const blob = await item.getType('text/html');
-                        const htmlText = await blob.text();
-                        processNewContent(htmlText, 'html');
-                        return;
-                    } else if (item.types.includes('text/plain')) {
-                        const blob = await item.getType('text/plain');
-                        const text = await blob.text();
-                        processNewContent(text, 'text');
-                        return;
-                    }
-                }
-            } catch (err) { /* Permission denied */ }
-        });
-
-        function handlePasteData(clipboardData) {
-            const html = clipboardData.getData('text/html');
-            const text = clipboardData.getData('text/plain');
-            
-            if (html) processNewContent(html, 'html');
-            else processNewContent(text, 'text');
-        }
-
-        // Central processing for new content (manual or auto paste)
-        function processNewContent(content, type) {
-            state.capturedHtml = content;
-            
-            if (type === 'html') {
-                inputDiv.innerHTML = content;
-                updateStatus('Pasted (Rich HTML)');
-            } else {
-                inputDiv.innerText = content;
-                updateStatus('Pasted (Plain Text)');
-            }
-
-            // TRIGGER AUTO CONVERT check
-            if (state.autoConvert === 'standard') {
-                setTimeout(() => runConversion(false), 100);
-            } else if (state.autoConvert === 'enhanced') {
-                setTimeout(() => runConversion(true), 100);
-            }
-        }
-
-        // 2. Conversion Logic (Surgical)
-        function cleanWordHtml(html) {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(html, 'text/html');
-            let bodyContent = doc.body.innerHTML;
-
-            // Clean Styles specifically
-            bodyContent = bodyContent.replace(/style=(["'])(.*?)\1/gi, (match, quote, styleContent) => {
-                const parts = styleContent.split(';').map(p => p.trim()).filter(p => p);
-                const validParts = parts.filter(p => !p.toLowerCase().startsWith('mso-'));
-                if (validParts.length === 0) return '';
-                return `style=${quote}${validParts.join(';')}${quote}`;
-            });
-
-            bodyContent = bodyContent.replace(/class=(["'])(.*?)\1/gi, '');
-            bodyContent = bodyContent.replace(/<!--[\s\S]*?-->/g, '');
-            bodyContent = bodyContent.replace(/<span\s*style="">/gi, '<span>');
-            
-            if (bodyContent.includes('<table')) {
-                bodyContent = bodyContent.replace(/<table/i, '<table style="border-collapse: collapse; width: 100%; border: 1px solid #333;"');
-            }
-
-            return bodyContent.trim();
-        }
-
-        function applyEnhancedRules(htmlString) {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(htmlString, 'text/html');
-            const paragraphs = doc.querySelectorAll('p');
-            paragraphs.forEach(p => p.style.marginBottom = '0cm');
-            return doc.body.innerHTML;
-        }
-
-        function runConversion(isEnhanced) {
-            if (!inputDiv.innerHTML.trim()) return;
-
-            const sourceHtml = state.capturedHtml || inputDiv.innerHTML;
-            let resultHtml = cleanWordHtml(sourceHtml);
-
-            if (isEnhanced) {
-                resultHtml = applyEnhancedRules(resultHtml);
-                updateStatus('Auto: Enhanced Convert!', 'success');
-            } else {
-                updateStatus('Auto: Standard Convert!', 'success');
-            }
-            
-            output.value = resultHtml;
-
-            if (state.autoCopy) {
-                copyToClipboard();
-            }
-        }
-
-        // 3. Utilities
-        function copyToClipboard() {
-            if (!output.value) return;
-            output.select();
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(output.value).then(() => {
-                    updateStatus('✓ Copied!', 'success');
-                });
-            } else {
-                document.execCommand('copy');
-                updateStatus('✓ Copied!', 'success');
-            }
-        }
-
-        function updateStatus(msg, type = '') {
-            status.textContent = msg;
-            status.className = 'status ' + type;
-            if (type === 'success') {
-                setTimeout(() => status.className = 'status', 3000);
-            }
-        }
-
-        // Buttons
-        clearBtn.addEventListener('click', () => {
-            inputDiv.innerHTML = '';
-            output.value = '';
-            state.capturedHtml = '';
-            updateStatus('Cleared');
-            inputDiv.focus();
-        });
-
-        convertBtn.addEventListener('click', (e) => {
-             // Only run if not clicking the toggle inside
-             if(!e.target.classList.contains('mini-toggle') && !e.target.classList.contains('mini-slider')) {
-                 runConversion(false);
-             }
-        });
-
-        enhancedBtn.addEventListener('click', (e) => {
-             if(!e.target.classList.contains('mini-toggle') && !e.target.classList.contains('mini-slider')) {
-                 runConversion(true);
-             }
-        });
-
-        copyBtn.addEventListener('click', copyToClipboard);
-
-        document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key === 'Enter') {
-                e.preventDefault();
-                runConversion(e.shiftKey); 
-            }
-        });
-        
-        inputDiv.focus();
-    </script>
+    <script src="cleaner.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>
