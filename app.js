@@ -39,6 +39,15 @@
         try { localStorage.setItem(key, value); } catch (e) { /* private mode, blocked storage… */ }
     }
 
+    const RENAMED_OPTIONS = {
+        removeFonts: 'keepFonts',
+        removeFontSizes: 'keepFontSizes',
+        removeColors: 'keepColors',
+        removeHighlights: 'keepHighlights',
+        compactParagraphs: 'keepParagraphSpacing',
+        tableBorders: 'keepTableStyle'
+    };
+
     function loadSettings() {
         try {
             const saved = JSON.parse(storageGet(SETTINGS_KEY) || '{}');
@@ -49,6 +58,12 @@
             else if (typeof saved.autoConvert === 'string') settings.autoConvert = saved.autoConvert !== 'none';
             if (typeof saved.previewNight === 'boolean') settings.previewNight = saved.previewNight;
             if (saved.options && typeof saved.options === 'object') {
+                // Older versions had "remove…" / "add…" options: invert them into "keep…".
+                for (const [oldKey, newKey] of Object.entries(RENAMED_OPTIONS)) {
+                    if (typeof saved.options[oldKey] === 'boolean' && typeof saved.options[newKey] !== 'boolean') {
+                        saved.options[newKey] = !saved.options[oldKey];
+                    }
+                }
                 for (const key of Object.keys(settings.options)) {
                     if (typeof saved.options[key] === 'boolean') settings.options[key] = saved.options[key];
                 }
@@ -240,6 +255,12 @@ table { margin: 0 auto; }
         }
     }
 
+    function updatePlaceholder() {
+        inputDiv.dataset.placeholder = settings.autoPaste
+            ? 'Click here to paste…'
+            : `Click here and paste (${IS_MAC ? '⌘V' : 'Ctrl+V'})…`;
+    }
+
     // -------------------------------------------------------------- controls
 
     $('convertBtn').addEventListener('click', () => runConversion({ copy: settings.autoCopy }));
@@ -260,6 +281,7 @@ table { margin: 0 auto; }
 
     autoPasteBox.addEventListener('change', () => {
         settings.autoPaste = autoPasteBox.checked;
+        updatePlaceholder();
         saveSettings();
         updateStatus(settings.autoPaste ? 'Auto-paste enabled (click the empty input)' : 'Auto-paste disabled');
     });
@@ -304,41 +326,41 @@ table { margin: 0 auto; }
     // Each option shows a before/after picture (img/options/<option>.png,
     // made with the real cleaner by scripts/option-previews.js).
     const OPTION_TIPS = {
-        compactParagraphs: {
-            title: 'Remove space after paragraphs',
-            text: 'Word adds an 8 pt gap under every paragraph. Removing it gives tighter cards, especially in table cells and lists.'
+        keepFonts: {
+            title: 'Keep fonts',
+            text: 'Keeps Word’s fonts (Calibri, Times New Roman…). Unchecked, the text uses the font of your Anki card.'
         },
-        removeFonts: {
-            title: 'Remove fonts',
-            text: 'Drops Word’s fonts (Calibri, Times New Roman…) so the text uses the font of your Anki card.'
+        keepFontSizes: {
+            title: 'Keep font sizes',
+            text: 'Keeps Word’s font sizes. Unchecked, all the text uses the size of your Anki card.'
         },
-        removeFontSizes: {
-            title: 'Remove font sizes',
-            text: 'Drops Word’s font sizes so all the text uses the size of your Anki card.'
+        keepColors: {
+            title: 'Keep text colors',
+            text: 'Keeps the colors of the text. Unchecked, it gets the normal card color (also readable in night mode).'
         },
-        removeColors: {
-            title: 'Remove text colors',
-            text: 'Text colored in Word gets the normal card color (also readable in night mode).'
-        },
-        removeHighlights: {
-            title: 'Remove highlights & backgrounds',
-            text: 'Removes highlighter marks and shaded table cells.'
+        keepHighlights: {
+            title: 'Keep highlights & backgrounds',
+            text: 'Keeps highlighter marks and shaded table cells. Unchecked, they are removed.'
         },
         keepBold: {
             title: 'Keep bold',
-            text: 'When unchecked, bold text becomes normal text.'
+            text: 'Keeps bold text. Unchecked, it becomes normal text.'
         },
         keepItalic: {
             title: 'Keep italic',
-            text: 'When unchecked, italic text becomes normal text.'
+            text: 'Keeps italic text. Unchecked, it becomes normal text.'
         },
         keepUnderline: {
             title: 'Keep underline',
-            text: 'When unchecked, underlined text becomes normal text.'
+            text: 'Keeps underlined text. Unchecked, it becomes normal text.'
         },
-        tableBorders: {
-            title: 'Add table borders',
-            text: 'Gives every table an outer border and the full card width, so tables without borders in Word stay readable.'
+        keepParagraphSpacing: {
+            title: 'Keep space after paragraphs',
+            text: 'Word adds an 8 pt gap under every paragraph. Unchecked, the gap is removed for tighter cards, especially in table cells and lists.'
+        },
+        keepTableStyle: {
+            title: 'Keep Word table style',
+            text: 'Keeps tables exactly as in Word. Unchecked, every table gets an outer border and the full card width, so tables without borders stay readable.'
         }
     };
 
@@ -449,11 +471,11 @@ table { margin: 0 auto; }
 
     if (IS_MAC) {
         document.querySelectorAll('.mod-key').forEach(k => { k.textContent = '⌘ Cmd'; });
-        inputDiv.dataset.placeholder = 'Click here and paste (⌘V)…';
     }
 
     loadSettings();
     renderSettings();
+    updatePlaceholder();
     renderPreview('');
     inputDiv.focus();
 

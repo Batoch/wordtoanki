@@ -14,14 +14,14 @@ A small web tool that converts tables or text copied from **Microsoft Word** int
   - collapses runs of `&nbsp;`, unwraps empty `<span>`s, shortens `margin`/`padding`;
   - `windowtext` borders become `currentColor`, so tables stay visible in Anki's night mode.
 - **Tables**: every table gets a readable border style (`border-collapse`, 100% width).
-- **Cleaning options** (saved), each with a pop-up showing a before/after picture when you hover it:
-  - remove space after paragraphs (on by default: Word adds 8 pt under every paragraph);
-  - remove fonts, font sizes, text colors, highlights & backgrounds;
-  - keep bold, italic, underline;
-  - add table borders.
+- **Cleaning options** (saved): each one says what to **keep** from Word (checked = kept as in Word), with a pop-up showing a before/after picture when you hover it:
+  - keep fonts, font sizes (off by default: the text uses your card's style);
+  - keep text colors, highlights & backgrounds, bold, italic, underline (on by default);
+  - keep space after paragraphs (off by default: Word adds 8 pt under every paragraph);
+  - keep Word table style (off by default: tables get an outer border and the full width).
 - **Live preview** of the card with Anki's default style, in day or night mode. Once converted, the output follows your edits in the input box.
 - **Image warning**: images copied from Word point to a temporary file on your computer and won't show up in Anki; the page tells you so.
-- **Auto-convert** on paste, **auto-copy** of the result, and optional **auto-paste** when clicking the empty input box.
+- **Auto-convert** on paste, **auto-copy** of the result, and optional **auto-paste**: when it's on, clicking the empty input box pastes the clipboard (the box then says “Click here to paste…”).
 - **Settings are remembered** in your browser.
 - **Light / dark theme** (follows your system, or forced with the 🌓 button) and a **mobile-friendly** layout.
 - **Installable & offline** (PWA): install it from your browser's menu, it then works without a network.

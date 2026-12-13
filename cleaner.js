@@ -18,16 +18,17 @@
     const TEXT = 3;
     const COMMENT = 8;
 
+    // Every option says what to keep from Word (true = keep it as in Word).
     const DEFAULT_OPTIONS = Object.freeze({
-        removeFonts: true,        // font-family (and the `font` shorthand)
-        removeFontSizes: true,    // font-size (and the `font` shorthand)
-        removeColors: false,      // text color
-        removeHighlights: false,  // background / highlight / cell shading
+        keepFonts: false,            // font-family (and the `font` shorthand)
+        keepFontSizes: false,        // font-size (and the `font` shorthand)
+        keepColors: true,            // text color
+        keepHighlights: true,        // background / highlight / cell shading
         keepBold: true,
         keepItalic: true,
         keepUnderline: true,
-        tableBorders: true,       // collapse + outer border + full width on every table
-        compactParagraphs: true   // no space after paragraphs (Word adds 8pt by default)
+        keepParagraphSpacing: false, // Word's space after paragraphs (8pt by default)
+        keepTableStyle: false        // false: collapse + outer border + full width on every table
     });
 
     // Elements dropped together with their content.
@@ -330,21 +331,21 @@
 
         decls = decls.filter(([p, v]) => {
             if (JUNK_PROP.test(p)) return false;
-            if (p === 'font' && (opts.removeFonts || opts.removeFontSizes)) return false;
-            if (p === 'font-family' && opts.removeFonts) return false;
-            if (p === 'font-size' && opts.removeFontSizes) return false;
-            if (p === 'color' && opts.removeColors) return false;
-            if ((p === 'background' || p === 'background-color') && opts.removeHighlights) return false;
+            if (p === 'font' && (!opts.keepFonts || !opts.keepFontSizes)) return false;
+            if (p === 'font-family' && !opts.keepFonts) return false;
+            if (p === 'font-size' && !opts.keepFontSizes) return false;
+            if (p === 'color' && !opts.keepColors) return false;
+            if ((p === 'background' || p === 'background-color') && !opts.keepHighlights) return false;
             if (p === 'font-weight' && !opts.keepBold) return false;
             if (p === 'font-style' && !opts.keepItalic) return false;
             if ((p === 'text-decoration' || p === 'text-decoration-line') && !opts.keepUnderline && /underline/i.test(v)) return false;
             return true;
         }).map(([p, v]) => [p, v.replace(/\bwindowtext\b/gi, 'currentColor')]);
-        const compact = tag === 'p' && opts.compactParagraphs;
+        const compact = tag === 'p' && !opts.keepParagraphSpacing;
         decls = normalizeBox(decls, 'margin', compact ? { bottom: '0' } : null);
         decls = normalizeBox(decls, 'padding', null);
 
-        if (tag === 'table' && opts.tableBorders) {
+        if (tag === 'table' && !opts.keepTableStyle) {
             decls = setDecl(decls, 'border-collapse', 'collapse');
             decls = setDecl(decls, 'width', '100%');
             decls = setDecl(decls, 'border', '1px solid currentColor');

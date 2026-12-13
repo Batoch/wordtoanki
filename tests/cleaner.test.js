@@ -122,19 +122,19 @@ describe('cleaning options', () => {
         '<b>B</b> <strong>S</strong> <i>I</i> <em>E</em> <u>U</u></p>';
 
     test('keep fonts and sizes when asked', () => {
-        const { html } = cleanWordHtml(sample, { removeFonts: false, removeFontSizes: false });
+        const { html } = cleanWordHtml(sample, { keepFonts: true, keepFontSizes: true });
         assert.match(html, /font-family: Arial/);
         assert.match(html, /font-size: 14pt/);
     });
 
-    test('remove colors', () => {
-        const { html } = cleanWordHtml(sample, { removeColors: true });
+    test('drop text colors', () => {
+        const { html } = cleanWordHtml(sample, { keepColors: false });
         assert.doesNotMatch(html, /color: red/);
         assert.match(html, /background: yellow/);
     });
 
-    test('remove highlights and backgrounds', () => {
-        const { html } = cleanWordHtml(sample, { removeHighlights: true });
+    test('drop highlights and backgrounds', () => {
+        const { html } = cleanWordHtml(sample, { keepHighlights: false });
         assert.doesNotMatch(html, /background/);
         assert.match(html, /color: red/);
     });
@@ -151,13 +151,13 @@ describe('cleaning options', () => {
         assert.match(html, /<b>B<\/b> <strong>S<\/strong> <i>I<\/i> <em>E<\/em> <u>U<\/u>/);
     });
 
-    test('table borders can be turned off', () => {
-        const { html } = cleanWordHtml('<table style="border:none"><tr><td>x</td></tr></table>', { tableBorders: false });
+    test('keep the Word table style', () => {
+        const { html } = cleanWordHtml('<table style="border:none"><tr><td>x</td></tr></table>', { keepTableStyle: true });
         assert.doesNotMatch(html, /border-collapse|100%/);
         assert.match(html, /border: none/);
     });
 
-    test('compact paragraphs is on by default and merged into the margin', () => {
+    test('space after paragraphs is removed by default and merged into the margin', () => {
         const { html } = cleanWordHtml('<p style="margin:0cm 0cm 8.0pt 0cm;line-height:107%">a</p><p>b</p><p style="margin-top:6pt">c</p>');
         const ps = dom(html).querySelectorAll('p');
         assert.equal(ps[0].getAttribute('style'), 'margin: 0; line-height: 107%');
@@ -165,20 +165,21 @@ describe('cleaning options', () => {
         assert.equal(ps[2].getAttribute('style'), 'margin-top: 6pt; margin-bottom: 0');
     });
 
-    test('compact paragraphs can be turned off', () => {
-        const { html } = cleanWordHtml('<p style="margin:0cm 0cm 8.0pt 0cm">a</p><p>b</p>', { compactParagraphs: false });
+    test('keep the space after paragraphs', () => {
+        const { html } = cleanWordHtml('<p style="margin:0cm 0cm 8.0pt 0cm">a</p><p>b</p>', { keepParagraphSpacing: true });
         const ps = dom(html).querySelectorAll('p');
         assert.equal(ps[0].getAttribute('style'), 'margin: 0 0 8.0pt');
         assert.equal(ps[1].getAttribute('style'), null);
     });
 
-    test('compact paragraphs only touches paragraphs', () => {
+    test('removing paragraph spacing only touches paragraphs', () => {
         const { html } = cleanWordHtml('<div style="margin:0 0 8pt">a</div>');
         assert.match(html, /margin: 0 0 8pt/);
     });
 
-    test('default options are frozen', () => {
+    test('default options are frozen and all named keep…', () => {
         assert.ok(Object.isFrozen(DEFAULT_OPTIONS));
+        for (const key of Object.keys(DEFAULT_OPTIONS)) assert.match(key, /^keep[A-Z]/);
     });
 });
 

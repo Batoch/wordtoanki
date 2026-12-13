@@ -1,11 +1,11 @@
 /* Offline support: the page works without a network once visited. */
-const CACHE = 'wordtoanki-v5'; // keep in sync with ?v= in index.html
+const CACHE = 'wordtoanki-v6'; // keep in sync with ?v= in index.html
 const ASSETS = [
     './',
     'index.html',
-    'style.css?v=5',
-    'cleaner.js?v=5',
-    'app.js?v=5',
+    'style.css?v=6',
+    'cleaner.js?v=6',
+    'app.js?v=6',
     'manifest.webmanifest',
     'icons/favicon.svg',
     'icons/favicon-32.png',
@@ -13,8 +13,8 @@ const ASSETS = [
     'icons/icon-192.png',
     'icons/icon-512.png',
     'icons/maskable-512.png',
-    ...['compactParagraphs', 'removeFonts', 'removeFontSizes', 'removeColors', 'removeHighlights',
-        'keepBold', 'keepItalic', 'keepUnderline', 'tableBorders'].map(option => `img/options/${option}.png`)
+    ...['keepFonts', 'keepFontSizes', 'keepColors', 'keepHighlights', 'keepBold', 'keepItalic',
+        'keepUnderline', 'keepParagraphSpacing', 'keepTableStyle'].map(option => `img/options/${option}.png`)
 ];
 
 self.addEventListener('install', event => {

@@ -17,19 +17,17 @@ const P = 'margin:0cm 0cm 8.0pt;line-height:107%';
 const CELL = 'border:solid windowtext 1.0pt;padding:2px 8px';
 
 const SAMPLES = {
-    compactParagraphs:
-        `<p style="${P}">Right atrium</p><p style="${P}">Right ventricle</p><p style="${P}">Pulmonary artery</p>`,
-    removeFonts:
+    keepFonts:
         `<p style="margin:0"><span style="font-family:'Times New Roman',serif">Mitral valve</span></p>` +
         `<p style="margin:0"><span style="font-family:'Courier New',monospace">Aortic valve</span></p>` +
         `<p style="margin:0"><span style="font-family:'Georgia',serif;font-style:italic">Tricuspid valve</span></p>`,
-    removeFontSizes:
+    keepFontSizes:
         `<p style="margin:0"><span style="font-size:24pt">Heart</span></p>` +
         `<p style="margin:0"><span style="font-size:7pt">four chambers, two valves</span></p>`,
-    removeColors:
+    keepColors:
         `<p style="margin:0"><span style="color:#C00000">Arteries</span> carry blood</p>` +
         `<p style="margin:0"><span style="color:#2F5496">away</span> from the heart</p>`,
-    removeHighlights:
+    keepHighlights:
         `<p style="margin:0 0 6px"><span style="background:yellow">Key fact</span> to learn</p>` +
         `<table style="border-collapse:collapse;margin:0 auto"><tr>` +
         `<td style="${CELL};background:#B4C6E7">Shaded</td><td style="${CELL}">cell</td></tr></table>`,
@@ -39,7 +37,9 @@ const SAMPLES = {
         `<p style="margin:0"><i>Staphylococcus aureus</i></p><p style="margin:0">is a bacterium</p>`,
     keepUnderline:
         `<p style="margin:0">Always check the</p><p style="margin:0"><u>contraindications</u></p>`,
-    tableBorders:
+    keepParagraphSpacing:
+        `<p style="${P}">Right atrium</p><p style="${P}">Right ventricle</p><p style="${P}">Pulmonary artery</p>`,
+    keepTableStyle:
         `<table style="border-collapse:collapse;border:none">` +
         `<tr><td style="padding:2px 8px"><b>Organ</b></td><td style="padding:2px 8px"><b>Role</b></td></tr>` +
         `<tr><td style="padding:2px 8px">Heart</td><td style="padding:2px 8px">Pump</td></tr>` +

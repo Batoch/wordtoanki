@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <!-- Bump ?v= (and CACHE in sw.js) on every release so browsers never mix old and new files. -->
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
     <script>
         // Apply the saved theme before the first paint (avoids a flash).
         try {
@@ -48,18 +48,18 @@
         </section>
 
         <details class="options" id="optionsPanel">
-            <summary>Cleaning options</summary>
+            <summary>Cleaning options <span class="summary-hint">— checked = kept as in Word</span></summary>
             <fieldset>
                 <legend class="sr-only">Cleaning options</legend>
-                <label><input type="checkbox" data-option="compactParagraphs"> Remove space after paragraphs</label>
-                <label><input type="checkbox" data-option="removeFonts"> Remove fonts</label>
-                <label><input type="checkbox" data-option="removeFontSizes"> Remove font sizes</label>
-                <label><input type="checkbox" data-option="removeColors"> Remove text colors</label>
-                <label><input type="checkbox" data-option="removeHighlights"> Remove highlights &amp; backgrounds</label>
+                <label><input type="checkbox" data-option="keepFonts"> Keep fonts</label>
+                <label><input type="checkbox" data-option="keepFontSizes"> Keep font sizes</label>
+                <label><input type="checkbox" data-option="keepColors"> Keep text colors</label>
+                <label><input type="checkbox" data-option="keepHighlights"> Keep highlights &amp; backgrounds</label>
                 <label><input type="checkbox" data-option="keepBold"> Keep bold</label>
                 <label><input type="checkbox" data-option="keepItalic"> Keep italic</label>
                 <label><input type="checkbox" data-option="keepUnderline"> Keep underline</label>
-                <label><input type="checkbox" data-option="tableBorders"> Add table borders</label>
+                <label><input type="checkbox" data-option="keepParagraphSpacing"> Keep space after paragraphs</label>
+                <label><input type="checkbox" data-option="keepTableStyle"> Keep Word table style</label>
             </fieldset>
             <button type="button" class="link-btn" id="resetOptions">Reset to defaults</button>
         </details>
@@ -127,7 +127,7 @@
         </footer>
     </main>
 
-    <script src="cleaner.js?v=5"></script>
-    <script src="app.js?v=5"></script>
+    <script src="cleaner.js?v=6"></script>
+    <script src="app.js?v=6"></script>
 </body>
 </html>
