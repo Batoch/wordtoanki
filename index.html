@@ -50,6 +50,7 @@
             <summary>Cleaning options</summary>
             <fieldset>
                 <legend class="sr-only">Cleaning options</legend>
+                <label><input type="checkbox" data-option="compactParagraphs"> Remove space after paragraphs</label>
                 <label><input type="checkbox" data-option="removeFonts"> Remove fonts</label>
                 <label><input type="checkbox" data-option="removeFontSizes"> Remove font sizes</label>
                 <label><input type="checkbox" data-option="removeColors"> Remove text colors</label>
@@ -61,6 +62,12 @@
             </fieldset>
             <button type="button" class="link-btn" id="resetOptions">Reset to defaults</button>
         </details>
+
+        <div class="tip" id="optionTip" role="tooltip" hidden>
+            <p class="tip-title" id="tipTitle"></p>
+            <p class="tip-text" id="tipText"></p>
+            <img id="tipImg" alt="" width="672" height="250">
+        </div>
 
         <div class="editor-section">
             <div class="section-label">
@@ -75,16 +82,7 @@
             <div class="convert-group">
                 <button type="button" class="btn btn-primary" id="convertBtn">Convert</button>
                 <label class="mini-switch" title="Convert automatically when you paste">
-                    <input type="checkbox" role="switch" id="autoStandard" aria-label="Auto-convert on paste (standard)">
-                    <span class="track" aria-hidden="true"></span>
-                    <span class="mini-label" aria-hidden="true">auto</span>
-                </label>
-            </div>
-            <div class="convert-group enhanced">
-                <button type="button" class="btn btn-enhanced" id="enhancedBtn"
-                        title="Standard conversion + no space after paragraphs">Enhanced</button>
-                <label class="mini-switch" title="Enhanced-convert automatically when you paste">
-                    <input type="checkbox" role="switch" id="autoEnhanced" aria-label="Auto-convert on paste (enhanced)">
+                    <input type="checkbox" role="switch" id="autoConvert" aria-label="Convert automatically on paste">
                     <span class="track" aria-hidden="true"></span>
                     <span class="mini-label" aria-hidden="true">auto</span>
                 </label>
@@ -118,10 +116,8 @@
         </div>
 
         <p class="keyboard-hint">
-            💡 <b>Shortcuts:</b>
-            <kbd class="mod-key">Ctrl</kbd> + <kbd>Enter</kbd> standard convert
-            <span class="sep" aria-hidden="true">|</span>
-            <kbd class="mod-key">Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd> enhanced convert
+            💡 <b>Shortcut:</b>
+            <kbd class="mod-key">Ctrl</kbd> + <kbd>Enter</kbd> to convert
         </p>
 
         <footer class="footer">

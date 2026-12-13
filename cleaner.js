@@ -27,7 +27,7 @@
         keepItalic: true,
         keepUnderline: true,
         tableBorders: true,       // collapse + outer border + full width on every table
-        compactParagraphs: false  // "Enhanced" mode: margin-bottom: 0 on every <p>
+        compactParagraphs: true   // no space after paragraphs (Word adds 8pt by default)
     });
 
     // Elements dropped together with their content.
@@ -340,15 +340,14 @@
             if ((p === 'text-decoration' || p === 'text-decoration-line') && !opts.keepUnderline && /underline/i.test(v)) return false;
             return true;
         }).map(([p, v]) => [p, v.replace(/\bwindowtext\b/gi, 'currentColor')]);
-        decls = shortenBoxProps(decls);
+        const compact = tag === 'p' && opts.compactParagraphs;
+        decls = normalizeBox(decls, 'margin', compact ? { bottom: '0' } : null);
+        decls = normalizeBox(decls, 'padding', null);
 
         if (tag === 'table' && opts.tableBorders) {
             decls = setDecl(decls, 'border-collapse', 'collapse');
             decls = setDecl(decls, 'width', '100%');
             decls = setDecl(decls, 'border', '1px solid currentColor');
-        }
-        if (tag === 'p' && opts.compactParagraphs) {
-            decls = setDecl(decls, 'margin-bottom', '0cm');
         }
 
         if (decls.length) el.setAttribute('style', serializeStyle(decls));
@@ -393,25 +392,43 @@
         return r === l ? `${t} ${r} ${b}` : `${t} ${r} ${b} ${l}`;
     }
 
-    /** margin-top/right/bottom/left → margin (same for padding) to keep the HTML short. */
-    function shortenBoxProps(decls) {
-        for (const box of ['margin', 'padding']) {
-            const longhand = new RegExp(`^${box}-(top|right|bottom|left)$`);
-            const sides = ['top', 'right', 'bottom', 'left'].map(side => {
-                const d = decls.find(([p]) => p === `${box}-${side}`);
-                return d ? d[1] : null;
-            });
-            const shorthand = decls.findIndex(([p]) => p === box);
-            if (shorthand >= 0) {
-                const parts = decls[shorthand][1].split(/\s+/);
-                if (parts.length === 4) decls[shorthand] = [box, shortBox(...parts)];
-            } else if (sides.every(v => v !== null)) {
-                const first = decls.findIndex(([p]) => longhand.test(p));
-                decls = decls.filter(([p]) => !longhand.test(p));
-                decls.splice(first, 0, [box, shortBox(...sides)]);
+    const ZERO = /^[-+]?(0+\.?0*|\.0+)([a-z]+|%)?$/i;
+    const SIDES = ['top', 'right', 'bottom', 'left'];
+
+    /**
+     * Merge margin/padding declarations into one short declaration
+     * (`margin-top…left` → `margin: 0 0 8pt`), optionally overriding sides.
+     */
+    function normalizeBox(decls, box, override) {
+        const longhand = new RegExp(`^${box}-(top|right|bottom|left)$`);
+        const first = decls.findIndex(([p]) => p === box || longhand.test(p));
+        if (first < 0 && !override) return decls;
+
+        const sides = {};
+        for (const [p, v] of decls) {
+            if (p === box) {
+                const parts = v.trim().split(/\s+/);
+                if (parts.length > 4 || /!important|var\(|calc\(/i.test(v)) {
+                    // Too complex to rewrite safely: only apply the override.
+                    let out = decls;
+                    for (const side of Object.keys(override || {})) out = setDecl(out, `${box}-${side}`, override[side]);
+                    return out;
+                }
+                const [t, r = t, b = t, l = r] = parts;
+                Object.assign(sides, { top: t, right: r, bottom: b, left: l });
+            } else if (longhand.test(p)) {
+                sides[p.slice(box.length + 1)] = v;
             }
         }
-        return decls;
+        Object.assign(sides, override || {});
+
+        const zero = v => (ZERO.test(v) ? '0' : v);
+        const rest = decls.filter(([p]) => p !== box && !longhand.test(p));
+        const insert = SIDES.every(side => sides[side] !== undefined)
+            ? [[box, shortBox(...SIDES.map(side => zero(sides[side])))]]
+            : SIDES.filter(side => sides[side] !== undefined).map(side => [`${box}-${side}`, zero(sides[side])]);
+        rest.splice(first < 0 ? rest.length : first, 0, ...insert);
+        return rest;
     }
 
     function removeEmptyInline(body) {

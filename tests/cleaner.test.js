@@ -61,7 +61,7 @@ describe('full Word clipboard sample', () => {
     test('inline styles win over class styles', () => {
         const cellP = doc.querySelector('td p');
         // class: margin-bottom 8pt, inline: margin-bottom 0 → all four sides are 0
-        assert.match(cellP.getAttribute('style'), /^margin: 0cm;/);
+        assert.match(cellP.getAttribute('style'), /^margin: 0;/);
         assert.doesNotMatch(cellP.getAttribute('style'), /8\.0pt/);
     });
 
@@ -157,10 +157,24 @@ describe('cleaning options', () => {
         assert.match(html, /border: none/);
     });
 
-    test('compact paragraphs (Enhanced mode)', () => {
-        const { html } = cleanWordHtml('<p style="margin:0 0 8pt 0">a</p><p>b</p>', { compactParagraphs: true });
+    test('compact paragraphs is on by default and merged into the margin', () => {
+        const { html } = cleanWordHtml('<p style="margin:0cm 0cm 8.0pt 0cm;line-height:107%">a</p><p>b</p><p style="margin-top:6pt">c</p>');
         const ps = dom(html).querySelectorAll('p');
-        for (const p of ps) assert.match(p.getAttribute('style'), /margin-bottom: 0cm$/);
+        assert.equal(ps[0].getAttribute('style'), 'margin: 0; line-height: 107%');
+        assert.equal(ps[1].getAttribute('style'), 'margin-bottom: 0');
+        assert.equal(ps[2].getAttribute('style'), 'margin-top: 6pt; margin-bottom: 0');
+    });
+
+    test('compact paragraphs can be turned off', () => {
+        const { html } = cleanWordHtml('<p style="margin:0cm 0cm 8.0pt 0cm">a</p><p>b</p>', { compactParagraphs: false });
+        const ps = dom(html).querySelectorAll('p');
+        assert.equal(ps[0].getAttribute('style'), 'margin: 0 0 8.0pt');
+        assert.equal(ps[1].getAttribute('style'), null);
+    });
+
+    test('compact paragraphs only touches paragraphs', () => {
+        const { html } = cleanWordHtml('<div style="margin:0 0 8pt">a</div>');
+        assert.match(html, /margin: 0 0 8pt/);
     });
 
     test('default options are frozen', () => {
@@ -202,12 +216,12 @@ describe('plain text', () => {
 
 describe('style shortening', () => {
     test('margin longhands are merged, 4-value shorthands reduced', () => {
-        const { html } = cleanWordHtml('<p style="margin-top:0;margin-right:1pt;margin-bottom:0;margin-left:1pt;padding:0cm 5.4pt 0cm 5.4pt">x</p>');
-        assert.match(html, /style="margin: 0 1pt; padding: 0cm 5\.4pt"/);
+        const { html } = cleanWordHtml('<div style="margin-top:0;margin-right:1pt;margin-bottom:0;margin-left:1pt;padding:0cm 5.4pt 0cm 5.4pt">x</div>');
+        assert.match(html, /style="margin: 0 1pt; padding: 0 5\.4pt"/);
     });
 
     test('incomplete longhands are left alone', () => {
-        const { html } = cleanWordHtml('<p style="margin-top:0;margin-bottom:4pt">x</p>');
+        const { html } = cleanWordHtml('<div style="margin-top:0;margin-bottom:4pt">x</div>');
         assert.match(html, /margin-top: 0; margin-bottom: 4pt/);
     });
 });

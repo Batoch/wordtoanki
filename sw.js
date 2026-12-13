@@ -1,5 +1,5 @@
 /* Offline support: the page works without a network once visited. */
-const CACHE = 'wordtoanki-v2';
+const CACHE = 'wordtoanki-v3';
 const ASSETS = [
     './',
     'index.html',
@@ -12,7 +12,9 @@ const ASSETS = [
     'icons/apple-touch-icon.png',
     'icons/icon-192.png',
     'icons/icon-512.png',
-    'icons/maskable-512.png'
+    'icons/maskable-512.png',
+    ...['compactParagraphs', 'removeFonts', 'removeFontSizes', 'removeColors', 'removeHighlights',
+        'keepBold', 'keepItalic', 'keepUnderline', 'tableBorders'].map(option => `img/options/${option}.png`)
 ];
 
 self.addEventListener('install', event => {

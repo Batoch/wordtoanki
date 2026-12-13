@@ -307,6 +307,43 @@ h1 {
     margin-bottom: 12px;
 }
 
+/* Option help pop-up (before/after picture) */
+.tip {
+    position: absolute;
+    z-index: 20;
+    width: min(360px, calc(100vw - 24px));
+    padding: 12px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.tip[hidden] { display: none; }
+
+.tip-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.tip-text {
+    color: var(--text-2);
+    margin-bottom: 10px;
+}
+
+.tip img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+}
+
 /* ------------------------------------------------------------------ editors */
 .editor-section { margin-bottom: 20px; }
 
@@ -446,10 +483,6 @@ h1 {
 .convert-group .btn:hover { background: rgba(255, 255, 255, 0.12); }
 .convert-group .btn:focus-visible { outline-offset: -3px; outline-color: #fff; }
 
-.convert-group.enhanced {
-    background: linear-gradient(135deg, #e8452a 0%, #c81e6a 100%);
-}
-.convert-group.enhanced:hover { box-shadow: 0 4px 15px rgba(200, 30, 106, 0.3); }
 
 .mini-switch {
     flex: none;

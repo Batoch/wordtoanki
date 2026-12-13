@@ -13,8 +13,7 @@
     const imageWarning = $('imageWarning');
     const autoCopyBox = $('autoCopy');
     const autoPasteBox = $('autoPaste');
-    const autoStandardBox = $('autoStandard');
-    const autoEnhancedBox = $('autoEnhanced');
+    const autoConvertBox = $('autoConvert');
     const previewNightBox = $('previewNight');
     const optionBoxes = Array.from(document.querySelectorAll('[data-option]'));
 
@@ -27,11 +26,10 @@
     const settings = {
         autoCopy: true,
         autoPaste: false,
-        autoConvert: 'standard', // 'none' | 'standard' | 'enhanced'
+        autoConvert: true,
         previewNight: false,
         options: Object.assign({}, DEFAULT_OPTIONS)
     };
-    delete settings.options.compactParagraphs; // driven by the Enhanced button
 
     function storageGet(key) {
         try { return localStorage.getItem(key); } catch (e) { return null; }
@@ -46,7 +44,9 @@
             const saved = JSON.parse(storageGet(SETTINGS_KEY) || '{}');
             if (typeof saved.autoCopy === 'boolean') settings.autoCopy = saved.autoCopy;
             if (typeof saved.autoPaste === 'boolean') settings.autoPaste = saved.autoPaste;
-            if (['none', 'standard', 'enhanced'].includes(saved.autoConvert)) settings.autoConvert = saved.autoConvert;
+            if (typeof saved.autoConvert === 'boolean') settings.autoConvert = saved.autoConvert;
+            // Older versions stored a mode name ('none' meant off).
+            else if (typeof saved.autoConvert === 'string') settings.autoConvert = saved.autoConvert !== 'none';
             if (typeof saved.previewNight === 'boolean') settings.previewNight = saved.previewNight;
             if (saved.options && typeof saved.options === 'object') {
                 for (const key of Object.keys(settings.options)) {
@@ -63,8 +63,7 @@
     function renderSettings() {
         autoCopyBox.checked = settings.autoCopy;
         autoPasteBox.checked = settings.autoPaste;
-        autoStandardBox.checked = settings.autoConvert === 'standard';
-        autoEnhancedBox.checked = settings.autoConvert === 'enhanced';
+        autoConvertBox.checked = settings.autoConvert;
         previewNightBox.checked = settings.previewNight;
         for (const box of optionBoxes) box.checked = !!settings.options[box.dataset.option];
     }
@@ -81,7 +80,7 @@
 
     // ----------------------------------------------------------- conversion
 
-    let lastMode = null; // set after the first conversion: the output then follows the input live
+    let converted = false; // after the first conversion, the output follows the input live
 
     function formatSize(bytes) {
         return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
@@ -123,14 +122,11 @@ table { margin: 0 auto; }
         sizeInfo.textContent = '';
         renderImageWarning(0);
         renderPreview('');
-        lastMode = null;
+        converted = false;
     }
 
-    /**
-     * @param {'standard'|'enhanced'} mode
-     * @param {{auto?: boolean, copy?: boolean, quiet?: boolean}} how
-     */
-    function runConversion(mode, how = {}) {
+    /** @param {{auto?: boolean, copy?: boolean, quiet?: boolean}} how */
+    function runConversion(how = {}) {
         const source = inputDiv.innerHTML.trim();
         if (!inputDiv.textContent.trim() && !inputDiv.querySelector('img, table')) {
             if (!how.quiet) updateStatus('Nothing to convert — paste something first', 'error');
@@ -138,8 +134,7 @@ table { margin: 0 auto; }
             return;
         }
 
-        const options = Object.assign({}, settings.options, { compactParagraphs: mode === 'enhanced' });
-        const { html, localImages } = cleanWordHtml(source, options);
+        const { html, localImages } = cleanWordHtml(source, settings.options);
 
         output.value = html;
         renderPreview(html);
@@ -150,9 +145,8 @@ table { margin: 0 auto; }
         const saved = before > 0 ? Math.round((1 - after / before) * 100) : 0;
         sizeInfo.textContent = `${formatSize(before)} → ${formatSize(after)}` + (saved > 0 ? ` (−${saved}%)` : '');
 
-        lastMode = mode;
-        const label = mode === 'enhanced' ? 'Enhanced' : 'Standard';
-        if (!how.quiet) updateStatus(how.auto ? `Auto-converted (${label})` : `Converted (${label})`, 'success');
+        converted = true;
+        if (!how.quiet) updateStatus(how.auto ? 'Auto-converted' : 'Converted', 'success');
 
         if (how.copy) copyToClipboard({ quiet: how.quiet });
     }
@@ -162,10 +156,10 @@ table { margin: 0 auto; }
     function loadContent(html, kind) {
         inputDiv.innerHTML = html;
         updateStatus(kind === 'html' ? 'Pasted (rich HTML)' : 'Pasted (plain text)');
-        if (settings.autoConvert !== 'none') {
-            runConversion(settings.autoConvert, { auto: true, copy: settings.autoCopy });
-        } else if (lastMode) {
-            runConversion(lastMode, { quiet: true });
+        if (settings.autoConvert) {
+            runConversion({ auto: true, copy: settings.autoCopy });
+        } else if (converted) {
+            runConversion({ quiet: true });
         }
     }
 
@@ -221,8 +215,8 @@ table { margin: 0 auto; }
             if (!inputDiv.textContent.trim() && !inputDiv.querySelector('img, table')) {
                 inputDiv.innerHTML = ''; // shows the placeholder again
                 clearResults();
-            } else if (lastMode) {
-                runConversion(lastMode, { quiet: true });
+            } else if (converted) {
+                runConversion({ quiet: true });
             }
         }, 300);
     });
@@ -248,8 +242,7 @@ table { margin: 0 auto; }
 
     // -------------------------------------------------------------- controls
 
-    $('convertBtn').addEventListener('click', () => runConversion('standard', { copy: settings.autoCopy }));
-    $('enhancedBtn').addEventListener('click', () => runConversion('enhanced', { copy: settings.autoCopy }));
+    $('convertBtn').addEventListener('click', () => runConversion({ copy: settings.autoCopy }));
     $('copyBtn').addEventListener('click', () => copyToClipboard());
 
     $('clearBtn').addEventListener('click', () => {
@@ -271,22 +264,17 @@ table { margin: 0 auto; }
         updateStatus(settings.autoPaste ? 'Auto-paste enabled (click the empty input)' : 'Auto-paste disabled');
     });
 
-    // The two auto-convert switches are mutually exclusive.
-    function setAutoConvert(mode) {
-        settings.autoConvert = mode;
-        autoStandardBox.checked = mode === 'standard';
-        autoEnhancedBox.checked = mode === 'enhanced';
+    autoConvertBox.addEventListener('change', () => {
+        settings.autoConvert = autoConvertBox.checked;
         saveSettings();
-        updateStatus(mode === 'none' ? 'Auto-convert disabled' : `Auto-convert on paste: ${mode === 'enhanced' ? 'Enhanced' : 'Standard'}`);
-    }
-    autoStandardBox.addEventListener('change', () => setAutoConvert(autoStandardBox.checked ? 'standard' : 'none'));
-    autoEnhancedBox.addEventListener('change', () => setAutoConvert(autoEnhancedBox.checked ? 'enhanced' : 'none'));
+        updateStatus(settings.autoConvert ? 'Auto-convert on paste enabled' : 'Auto-convert on paste disabled');
+    });
 
     for (const box of optionBoxes) {
         box.addEventListener('change', () => {
             settings.options[box.dataset.option] = box.checked;
             saveSettings();
-            if (lastMode) runConversion(lastMode, { copy: settings.autoCopy });
+            if (converted) runConversion({ copy: settings.autoCopy });
         });
     }
 
@@ -294,7 +282,7 @@ table { margin: 0 auto; }
         for (const key of Object.keys(settings.options)) settings.options[key] = DEFAULT_OPTIONS[key];
         renderSettings();
         saveSettings();
-        if (lastMode) runConversion(lastMode, { copy: settings.autoCopy });
+        if (converted) runConversion({ copy: settings.autoCopy });
         else updateStatus('Options reset');
     });
 
@@ -307,9 +295,106 @@ table { margin: 0 auto; }
     document.addEventListener('keydown', e => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             e.preventDefault();
-            runConversion(e.shiftKey ? 'enhanced' : 'standard', { copy: settings.autoCopy });
+            runConversion({ copy: settings.autoCopy });
         }
     });
+
+    // ------------------------------------------------------- option tooltips
+
+    // Each option shows a before/after picture (img/options/<option>.png,
+    // made with the real cleaner by scripts/option-previews.js).
+    const OPTION_TIPS = {
+        compactParagraphs: {
+            title: 'Remove space after paragraphs',
+            text: 'Word adds an 8 pt gap under every paragraph. Removing it gives tighter cards, especially in table cells and lists.'
+        },
+        removeFonts: {
+            title: 'Remove fonts',
+            text: 'Drops Word’s fonts (Calibri, Times New Roman…) so the text uses the font of your Anki card.'
+        },
+        removeFontSizes: {
+            title: 'Remove font sizes',
+            text: 'Drops Word’s font sizes so all the text uses the size of your Anki card.'
+        },
+        removeColors: {
+            title: 'Remove text colors',
+            text: 'Text colored in Word gets the normal card color (also readable in night mode).'
+        },
+        removeHighlights: {
+            title: 'Remove highlights & backgrounds',
+            text: 'Removes highlighter marks and shaded table cells.'
+        },
+        keepBold: {
+            title: 'Keep bold',
+            text: 'When unchecked, bold text becomes normal text.'
+        },
+        keepItalic: {
+            title: 'Keep italic',
+            text: 'When unchecked, italic text becomes normal text.'
+        },
+        keepUnderline: {
+            title: 'Keep underline',
+            text: 'When unchecked, underlined text becomes normal text.'
+        },
+        tableBorders: {
+            title: 'Add table borders',
+            text: 'Gives every table an outer border and the full card width, so tables without borders in Word stay readable.'
+        }
+    };
+
+    const tip = $('optionTip');
+    const tipTitle = $('tipTitle');
+    const tipText = $('tipText');
+    const tipImg = $('tipImg');
+    let tipFor = null;
+
+    function placeTip(anchor) {
+        const gap = 8;
+        const margin = 12;
+        const rect = anchor.getBoundingClientRect();
+        const width = tip.offsetWidth;
+        const height = tip.offsetHeight;
+        const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
+        let top = rect.bottom + gap;
+        if (top + height > window.innerHeight - margin && rect.top - gap - height > margin) {
+            top = rect.top - gap - height; // not enough room below: show it above
+        }
+        tip.style.left = `${left + window.scrollX}px`;
+        tip.style.top = `${top + window.scrollY}px`;
+    }
+
+    function showTip(label) {
+        const key = label.querySelector('[data-option]').dataset.option;
+        const info = OPTION_TIPS[key];
+        if (!info) return;
+        tipFor = label;
+        tipTitle.textContent = info.title;
+        tipText.textContent = info.text;
+        tipImg.src = `img/options/${key}.png`;
+        tipImg.alt = `Example: the same Word text with “${info.title}” unchecked (left) and checked (right).`;
+        tip.hidden = false;
+        placeTip(label);
+    }
+
+    function hideTip() {
+        tip.hidden = true;
+        tipFor = null;
+    }
+
+    tipImg.addEventListener('load', () => { if (tipFor) placeTip(tipFor); });
+
+    for (const box of optionBoxes) {
+        const label = box.closest('label');
+        box.setAttribute('aria-describedby', 'optionTip');
+        label.addEventListener('mouseenter', () => showTip(label));
+        label.addEventListener('mouseleave', hideTip);
+        // Keyboard users get the same help when they tab onto an option.
+        box.addEventListener('focus', () => { if (box.matches(':focus-visible')) showTip(label); });
+        box.addEventListener('blur', hideTip);
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+    window.addEventListener('scroll', () => { if (tipFor) placeTip(tipFor); }, { passive: true });
+    window.addEventListener('resize', hideTip);
 
     // ----------------------------------------------------------------- theme
 
