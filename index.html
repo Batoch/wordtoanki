@@ -11,7 +11,8 @@
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="style.css">
+    <!-- Bump ?v= (and CACHE in sw.js) on every release so browsers never mix old and new files. -->
+    <link rel="stylesheet" href="style.css?v=4">
     <script>
         // Apply the saved theme before the first paint (avoids a flash).
         try {
@@ -126,7 +127,7 @@
         </footer>
     </main>
 
-    <script src="cleaner.js"></script>
-    <script src="app.js"></script>
+    <script src="cleaner.js?v=4"></script>
+    <script src="app.js?v=4"></script>
 </body>
 </html>

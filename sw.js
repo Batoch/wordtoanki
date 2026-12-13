@@ -1,11 +1,11 @@
 /* Offline support: the page works without a network once visited. */
-const CACHE = 'wordtoanki-v3';
+const CACHE = 'wordtoanki-v4'; // keep in sync with ?v= in index.html
 const ASSETS = [
     './',
     'index.html',
-    'style.css',
-    'cleaner.js',
-    'app.js',
+    'style.css?v=4',
+    'cleaner.js?v=4',
+    'app.js?v=4',
     'manifest.webmanifest',
     'icons/favicon.svg',
     'icons/favicon-32.png',
@@ -18,7 +18,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', event => {
-    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -30,11 +30,13 @@ self.addEventListener('activate', event => {
 });
 
 // Network first (so updates show up right away), cache as the offline fallback.
+// `no-cache` makes the browser check with the server instead of reusing a
+// stale copy from its HTTP cache (GitHub Pages/Cloudflare allow 4 h for JS).
 self.addEventListener('fetch', event => {
     const { request } = event;
     if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
     event.respondWith(
-        fetch(request)
+        fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' })
             .then(response => {
                 if (response.ok) {
                     const copy = response.clone();

@@ -79,7 +79,7 @@ After changing the cleaner or adding an option, regenerate the pictures:
 node scripts/option-previews.js
 ```
 
-When you change a file listed in `sw.js`, bump the `CACHE` version there so offline users get a fresh copy.
+On every release, bump the version number in `index.html` (`?v=` after `style.css`, `cleaner.js`, `app.js`) and `CACHE` in `sw.js` to the same value, so browsers never mix old and new files. The tests check that they match.
 
 ## Hosting
 
