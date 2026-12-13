@@ -370,11 +370,37 @@ table { margin: 0 auto; }
         tipFor = label;
         tipTitle.textContent = info.title;
         tipText.textContent = info.text;
-        tipImg.src = `img/options/${key}.png`;
+        setTipImage(`img/options/${key}.png`);
         tipImg.alt = `Example: the same Word text with “${info.title}” unchecked (left) and checked (right).`;
         tip.hidden = false;
         placeTip(label);
     }
+
+    // Swap pictures without ever showing the previous one: hide the <img>
+    // until the new picture is decoded (instant once preloaded).
+    function setTipImage(src) {
+        if (tipImg.getAttribute('src') === src) return;
+        tipImg.style.visibility = 'hidden';
+        tipImg.src = src;
+        const show = () => { if (tipImg.getAttribute('src') === src) tipImg.style.visibility = ''; };
+        if (tipImg.decode) tipImg.decode().then(show, show);
+        else tipImg.addEventListener('load', show, { once: true });
+    }
+
+    // Load every picture as soon as the options are opened.
+    let tipsPreloaded = false;
+    function preloadTipImages() {
+        if (tipsPreloaded) return;
+        tipsPreloaded = true;
+        for (const key of Object.keys(OPTION_TIPS)) {
+            const img = new Image();
+            img.src = `img/options/${key}.png`;
+            if (img.decode) img.decode().catch(() => { /* shown later anyway */ });
+        }
+    }
+    const optionsPanel = $('optionsPanel');
+    optionsPanel.addEventListener('toggle', () => { if (optionsPanel.open) preloadTipImages(); });
+    optionsPanel.addEventListener('pointerenter', preloadTipImages, { once: true });
 
     function hideTip() {
         tip.hidden = true;
