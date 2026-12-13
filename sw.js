@@ -1,11 +1,11 @@
 /* Offline support: the page works without a network once visited. */
-const CACHE = 'wordtoanki-v6'; // keep in sync with ?v= in index.html
+const CACHE = 'wordtoanki-v7'; // keep in sync with ?v= in index.html
 const ASSETS = [
     './',
     'index.html',
-    'style.css?v=6',
-    'cleaner.js?v=6',
-    'app.js?v=6',
+    'style.css?v=7',
+    'cleaner.js?v=7',
+    'app.js?v=7',
     'manifest.webmanifest',
     'icons/favicon.svg',
     'icons/favicon-32.png',

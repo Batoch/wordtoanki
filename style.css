@@ -281,6 +281,9 @@ h1 {
     font-size: 13px;
 }
 
+/* The hint only makes sense next to the checkboxes */
+.options:not([open]) .summary-hint { display: none; }
+
 .options fieldset {
     border: none;
     display: grid;
