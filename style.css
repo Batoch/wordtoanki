@@ -459,7 +459,8 @@ h1 {
 }
 
 .btn-secondary {
-    flex: 1 1 120px;
+    flex: 1 1 calc(50% - 6px); /* half of the row minus half the gap */
+    min-width: 280px;
     background: var(--surface-2);
     color: var(--text-2);
     border: 1px solid var(--border);
@@ -474,8 +475,13 @@ h1 {
 .btn-copy:hover { background: var(--copy-hover); }
 
 /* Convert button + its "auto" switch, side by side in one pill */
+/* Same width as "Clear all"; the "auto" switch sits on the right and the
+   button keeps the same padding on both sides so its label stays centered. */
 .convert-group {
-    flex: 1 1 200px;
+    --auto-width: 100px;
+    flex: 1 1 calc(50% - 6px);
+    min-width: 280px;
+    position: relative;
     display: flex;
     border-radius: 8px;
     overflow: hidden;
@@ -487,6 +493,8 @@ h1 {
     border-radius: 0;
     background: transparent;
     color: #fff;
+    padding-left: var(--auto-width);
+    padding-right: var(--auto-width);
 }
 
 .convert-group .btn:hover { background: rgba(255, 255, 255, 0.12); }
@@ -494,8 +502,13 @@ h1 {
 
 
 .mini-switch {
-    flex: none;
-    padding: 0 12px;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--auto-width);
+    justify-content: center;
+    padding: 0 8px;
     gap: 6px;
     color: #fff;
     border-left: 1px solid rgba(255, 255, 255, 0.35);
@@ -601,7 +614,7 @@ kbd {
     .status { text-align: center; }
 
     .convert-group,
-    .btn-secondary { flex-basis: 100%; }
+    .btn-secondary { flex-basis: 100%; min-width: 0; }
 
     #input-div { min-height: 140px; }
     #output { min-height: 180px; }

@@ -1,48 +1,68 @@
 # ⚡ Word to Anki HTML Converter
 
-A small web tool that converts tables or text copied from **Microsoft Word** into clean HTML, ready to paste into the HTML editor of an **Anki** card.
+A small web tool that turns tables and text copied from **Microsoft Word** into clean HTML, ready to paste into the HTML editor of an **Anki** card.
 
 👉 **Live: [wordtoanki.batoch.fr](https://wordtoanki.batoch.fr)**
 
-## Features
-
-- **Rich paste**: grabs the raw HTML from the clipboard (not just plain text).
-- **Word HTML cleanup**:
-  - strips `mso-*` styles, `class`, `lang`, `width`/`valign`/`cellpadding`… attributes, `<o:p>` tags and Word conditional comments;
-  - keeps the styles Word defines through its classes (colors, bold… set by a Word style) by copying them inline first;
-  - turns Word's fake list bullets (`·` in the Symbol font + padding) into clean `•`, `◦`, `▪`, `1.`;
-  - collapses runs of `&nbsp;`, unwraps empty `<span>`s, shortens `margin`/`padding`;
-  - `windowtext` borders become `currentColor`, so tables stay visible in Anki's night mode.
-- **Tables**: every table gets a readable border style (`border-collapse`, 100% width).
-- **Cleaning options** (saved): each one says what to **keep** from Word (checked = kept as in Word), with a pop-up showing a before/after picture when you hover it:
-  - keep fonts, font sizes (off by default: the text uses your card's style);
-  - keep text colors, highlights & backgrounds, bold, italic, underline (on by default);
-  - keep space after paragraphs (off by default: Word adds 8 pt under every paragraph);
-  - keep Word table style (off by default: tables get an outer border and the full width).
-- **Live preview** of the card with Anki's default style, in day or night mode. Once converted, the output follows your edits in the input box.
-- **Image warning**: images copied from Word point to a temporary file on your computer and won't show up in Anki; the page tells you so.
-- **Auto-convert** on paste, **auto-copy** of the result, and optional **auto-paste**: when it's on, clicking the empty input box pastes the clipboard (the box then says “Click here to paste…”).
-- **Settings are remembered** in your browser.
-- **Light / dark theme** (follows your system, or forced with the 🌓 button) and a **mobile-friendly** layout.
-- **Installable & offline** (PWA): install it from your browser's menu, it then works without a network.
-- **Safe**: pasted content is sanitized (no scripts, event handlers or `javascript:` links) and the preview runs in a sandboxed frame.
+Everything runs in your browser: nothing is uploaded, and it works offline once visited.
 
 ## Usage
 
-1. Copy the table / text in Word.
-2. Paste (`Ctrl` + `V`, or `⌘` + `V` on Mac) into the **Input** area of the page.
-3. The cleaned HTML appears in **Output**, with a preview, and is copied automatically.
+1. Copy the table or text in Word.
+2. Paste it into the **Input** box (`Ctrl` + `V`, or `⌘` + `V` on Mac), or drop it there.
+   With **Auto-paste on click** turned on, just click the empty box (it then says “Click here to paste…”).
+3. The cleaned HTML appears in **Output** next to a **preview** of the card, and is copied to your clipboard.
 4. In Anki, open the field's HTML editor (`Ctrl` + `Shift` + `X`) and paste.
 
-### Shortcuts
+Once converted, the output follows any correction you make in the Input box, and changing an option updates it right away.
 
-| Shortcut | Action |
+### Controls
+
+| Control | What it does |
 |---|---|
-| `Ctrl` / `⌘` + `Enter` | Convert |
+| **Convert** | Cleans the input. `Ctrl` / `⌘` + `Enter` does the same. |
+| **auto** switch (on the Convert button) | Converts as soon as you paste. On by default. |
+| **Clear all** | Empties the input, output and preview. |
+| **Auto-copy output** | Copies the result to the clipboard after each conversion. On by default. |
+| **Auto-paste on click** | Clicking the empty Input box pastes the clipboard (the browser asks for permission once). |
+| **Night mode** (preview) | Shows the card as in Anki's night mode. |
+| 🌓 | Theme of the page: automatic, light or dark. |
 
-## Privacy
+## Cleaning options
 
-Everything runs in the browser; no data is sent anywhere.
+Every option says what to **keep** from Word: checked = kept as in Word, unchecked = cleaned. Hover an option (or reach it with `Tab`) to see a pop-up with a before/after picture.
+
+| Option | Default | When unchecked |
+|---|---|---|
+| Keep fonts | ☐ | The text uses your card's font. |
+| Keep font sizes | ☐ | The text uses your card's size. |
+| Keep text colors | ☑ | Colored text gets the normal card color. |
+| Keep highlights & backgrounds | ☑ | Highlighter marks and shaded cells are removed. |
+| Keep bold | ☑ | Bold text becomes normal. |
+| Keep italic | ☑ | Italic text becomes normal. |
+| Keep underline | ☑ | Underlined text becomes normal. |
+| Keep space after paragraphs | ☐ | Word's 8 pt gap under every paragraph is removed, for tighter cards. |
+| Keep Word table style | ☐ | Every table gets an outer border and the full card width. |
+
+Your choices, and all the other settings, are remembered in your browser. **Reset to defaults** restores the table above.
+
+## What the cleaning always does
+
+- Removes Word-only markup: `mso-*` styles, `class`, `lang`, `width`/`valign`/`cellpadding`… attributes, `<o:p>` tags, Word conditional comments and bookmarks.
+- Keeps the formatting Word defines through its styles (a color or bold set by a Word style), by copying it onto the text before removing the classes.
+- Turns Word's fake list bullets (`·` in the Symbol font + padding) into clean `•`, `◦`, `▪`, `1.`.
+- Collapses runs of `&nbsp;`, removes empty `<span>`s and shortens `margin`/`padding` (`margin: 0 0 8pt`).
+- Makes Word's black borders (`windowtext`) follow the text color, so tables stay visible in Anki's night mode.
+- Keeps plain text as typed: line breaks are kept and `<`, `&` show up literally.
+- Shows the size of the HTML before and after (often two-thirds smaller).
+
+**Images:** pictures copied from Word point to a temporary file on your computer, so they won't show up in Anki. The page warns you when that happens: copy each picture on its own in Word and paste it directly into the Anki field.
+
+**Safety:** pasted content is sanitized (no scripts, event handlers or `javascript:` links) and the preview runs in a sandboxed frame.
+
+## Install as an app
+
+The site is a PWA: use **Install** in your browser's menu (or **Add to Home Screen** on a phone) to open it like an app, offline included.
 
 ## Development
 
@@ -50,30 +70,28 @@ No build step: the site is plain HTML, CSS and JavaScript.
 
 | File | Role |
 |---|---|
-| `index.html`, `style.css` | Page and styles |
-| `cleaner.js` | Cleaning engine (no UI, used by the page and the tests) |
-| `app.js` | Page logic: paste, settings, preview, clipboard, theme |
-| `sw.js`, `manifest.webmanifest`, `icons/` | PWA (offline support, install, icons) |
+| `index.html`, `style.css` | Page and styles (light/dark theme, mobile layout) |
+| `cleaner.js` | Cleaning engine, without UI (used by the page, the tests and the picture script) |
+| `app.js` | Page logic: paste, settings, preview, clipboard, pop-ups, theme |
+| `sw.js`, `manifest.webmanifest`, `icons/` | PWA: offline support, install, icons |
 | `img/options/` | Before/after pictures of the cleaning options |
 | `scripts/option-previews.js` | Regenerates those pictures with the real cleaner (needs Playwright) |
-| `tests/` | Unit tests of the cleaning engine, with a real Word clipboard sample |
+| `tests/` | Tests of the cleaning engine (with a real Word clipboard sample) and of the page files' consistency |
 
-To serve it locally:
+Serve it locally:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-To run the tests (Node.js 20+):
+Run the tests (Node.js 20+); they also run on GitHub Actions for every push:
 
 ```bash
 npm install
 npm test
 ```
 
-The tests also run on GitHub Actions for every push.
-
-After changing the cleaner or adding an option, regenerate the pictures:
+After changing the cleaner or an option, regenerate the pictures:
 
 ```bash
 node scripts/option-previews.js
@@ -83,4 +101,4 @@ On every release, bump the version number in `index.html` (`?v=` after `style.cs
 
 ## Hosting
 
-The site is served by **GitHub Pages** from the `main` branch (repository root), with the custom domain set in the `CNAME` file.
+The site is served by **GitHub Pages** from the `main` branch (repository root), with the custom domain set in the `CNAME` file. Don't delete `main`: that unpublishes the site.
