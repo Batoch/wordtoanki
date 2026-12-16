@@ -11,8 +11,10 @@
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
+    <!-- Only this site's own scripts may run (plus the theme script below, by its hash: update it with the script). -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TMBuYtqW3UKPwNT1gXSzxETPNpWLSTEwRUMmcnN6Anw='; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob:; font-src 'self' https: data:; connect-src 'self'; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <!-- Bump ?v= (and CACHE in sw.js) on every release so browsers never mix old and new files. -->
-    <link rel="stylesheet" href="style.css?v=13">
+    <link rel="stylesheet" href="style.css?v=14">
     <script>
         // Apply the saved theme before the first paint (avoids a flash).
         try {
@@ -24,19 +26,26 @@
 <body>
     <main class="container">
         <header class="app-header">
-            <h1><span aria-hidden="true">⚡</span> Word to Anki HTML Converter</h1>
-            <button type="button" class="icon-btn" id="themeBtn" aria-label="Theme: automatic" title="Theme: automatic">
-                <span aria-hidden="true" id="themeIcon">🌓</span>
-            </button>
+            <h1><span aria-hidden="true">⚡</span> <span data-i18n="app.title">Word to Anki HTML Converter</span></h1>
+            <div class="header-actions">
+                <label class="lang-select" data-i18n-attr="title:lang.label">
+                    <span class="sr-only" data-i18n="lang.label">Language</span>
+                    <span class="lang-chip" aria-hidden="true">🌐 <span id="langCode">EN</span></span>
+                    <select id="langSelect"></select>
+                </label>
+                <button type="button" class="icon-btn" id="themeBtn" aria-label="Theme: automatic" title="Theme: automatic">
+                    <span aria-hidden="true" id="themeIcon">🌓</span>
+                </button>
+            </div>
         </header>
 
-        <section class="settings-bar" aria-label="Settings">
+        <section class="settings-bar" aria-label="Settings" data-i18n-attr="aria-label:settings.label">
             <div class="toggles-wrapper">
                 <div class="toggle">
                     <label class="switch">
                         <input type="checkbox" role="switch" id="autoCopy" checked aria-describedby="autoCopyNote">
                         <span class="track" aria-hidden="true"></span>
-                        <span>Auto-copy output</span>
+                        <span data-i18n="autoCopy.label">Auto-copy output</span>
                     </label>
                     <button type="button" class="access-note" id="autoCopyNote" hidden></button>
                 </div>
@@ -44,41 +53,47 @@
                     <label class="switch switch-paste">
                         <input type="checkbox" role="switch" id="autoPaste" aria-describedby="autoPasteHint autoPasteNote">
                         <span class="track" aria-hidden="true"></span>
-                        <span>Auto-paste on click</span>
+                        <span data-i18n="autoPaste.label">Auto-paste on click</span>
                     </label>
                     <button type="button" class="access-note" id="autoPasteNote" hidden></button>
                 </div>
-                <span class="sr-only" id="autoPasteHint">When the input is empty, clicking it reads the clipboard.</span>
+                <span class="sr-only" id="autoPasteHint" data-i18n="autoPaste.hint">When the input is empty, clicking it reads the clipboard.</span>
             </div>
-            <div class="status" id="status" role="status" aria-live="polite">Ready</div>
+            <div class="status" id="status" role="status" aria-live="polite" data-i18n="status.ready">Ready</div>
         </section>
 
         <details class="options" id="optionsPanel">
-            <summary>Cleaning options <span class="summary-hint">— checked = kept as in Word</span></summary>
+            <summary><span data-i18n="options.title">Cleaning options</span> <span class="summary-hint" data-i18n="options.hint">— checked = kept as in Word</span></summary>
             <fieldset>
-                <legend class="sr-only">Cleaning options</legend>
-                <label><input type="checkbox" data-option="keepFonts"> Keep fonts</label>
-                <label><input type="checkbox" data-option="keepFontSizes"> Keep font sizes</label>
-                <label><input type="checkbox" data-option="keepColors"> Keep text colors</label>
-                <label><input type="checkbox" data-option="keepHighlights"> Keep highlights &amp; backgrounds</label>
-                <label><input type="checkbox" data-option="keepBold"> Keep bold</label>
-                <label><input type="checkbox" data-option="keepItalic"> Keep italic</label>
-                <label><input type="checkbox" data-option="keepUnderline"> Keep underline</label>
-                <label><input type="checkbox" data-option="keepParagraphSpacing"> Keep space after paragraphs</label>
-                <label><input type="checkbox" data-option="keepTableStyle"> Keep Word table style</label>
+                <legend class="sr-only" data-i18n="options.title">Cleaning options</legend>
+                <label><input type="checkbox" data-option="keepFonts"> <span data-i18n="opt.keepFonts">Keep fonts</span></label>
+                <label><input type="checkbox" data-option="keepFontSizes"> <span data-i18n="opt.keepFontSizes">Keep font sizes</span></label>
+                <label><input type="checkbox" data-option="keepColors"> <span data-i18n="opt.keepColors">Keep text colors</span></label>
+                <label><input type="checkbox" data-option="keepBlackText"> <span data-i18n="opt.keepBlackText">Keep black text</span></label>
+                <label><input type="checkbox" data-option="keepHighlights"> <span data-i18n="opt.keepHighlights">Keep highlights &amp; backgrounds</span></label>
+                <label><input type="checkbox" data-option="keepBold"> <span data-i18n="opt.keepBold">Keep bold</span></label>
+                <label><input type="checkbox" data-option="keepItalic"> <span data-i18n="opt.keepItalic">Keep italic</span></label>
+                <label><input type="checkbox" data-option="keepUnderline"> <span data-i18n="opt.keepUnderline">Keep underline</span></label>
+                <label><input type="checkbox" data-option="keepParagraphSpacing"> <span data-i18n="opt.keepParagraphSpacing">Keep space after paragraphs</span></label>
+                <label><input type="checkbox" data-option="keepListLayout"> <span data-i18n="opt.keepListLayout">Keep Word’s list layout</span></label>
+                <label><input type="checkbox" data-option="keepTableStyle"> <span data-i18n="opt.keepTableStyle">Keep Word table style</span></label>
             </fieldset>
-            <button type="button" class="link-btn" id="resetOptions">Reset to defaults</button>
+            <button type="button" class="link-btn" id="resetOptions" data-i18n="options.reset">Reset to defaults</button>
         </details>
 
         <div class="tip" id="optionTip" role="tooltip" hidden>
             <p class="tip-title" id="tipTitle"></p>
             <p class="tip-text" id="tipText"></p>
-            <img id="tipImg" alt="" width="672" height="250">
+            <div class="tip-heads" aria-hidden="true">
+                <span>☐ <span data-i18n="tip.unchecked">Unchecked</span></span>
+                <span>☑ <span data-i18n="tip.checked">Checked</span></span>
+            </div>
+            <img id="tipImg" alt="" width="672" height="200">
         </div>
 
         <div class="editor-section">
             <div class="section-label">
-                <label id="inputLabel" for="input-div">📝 Input (Word table or text)</label>
+                <label id="inputLabel" for="input-div">📝 <span data-i18n="input.label">Input (Word table or text)</span></label>
             </div>
             <div id="input-div" contenteditable="true" role="textbox" aria-multiline="true"
                  aria-labelledby="inputLabel" tabindex="0"
@@ -87,14 +102,14 @@
 
         <div class="button-group">
             <div class="convert-group">
-                <button type="button" class="btn btn-primary" id="convertBtn">Convert</button>
-                <label class="mini-switch" title="Convert automatically when you paste">
-                    <input type="checkbox" role="switch" id="autoConvert" aria-label="Convert automatically on paste">
+                <button type="button" class="btn btn-primary" id="convertBtn" data-i18n="convert">Convert</button>
+                <label class="mini-switch" title="Convert automatically when you paste" data-i18n-attr="title:autoConvert.title">
+                    <input type="checkbox" role="switch" id="autoConvert" aria-label="Convert automatically on paste" data-i18n-attr="aria-label:autoConvert.aria">
                     <span class="track" aria-hidden="true"></span>
-                    <span class="mini-label" aria-hidden="true">auto</span>
+                    <span class="mini-label" aria-hidden="true" data-i18n="autoConvert.mini">auto</span>
                 </label>
             </div>
-            <button type="button" class="btn btn-secondary" id="clearBtn">Clear all</button>
+            <button type="button" class="btn btn-secondary" id="clearBtn" data-i18n="clear">Clear all</button>
         </div>
 
         <div class="warning" id="imageWarning" role="alert" hidden></div>
@@ -102,102 +117,112 @@
         <div class="results">
             <div class="editor-section">
                 <div class="section-label">
-                    <label for="output">✨ Output (Anki HTML)</label>
+                    <label for="output">✨ <span data-i18n="output.label">Output (Anki HTML)</span></label>
                     <span class="size-info" id="sizeInfo"></span>
                 </div>
-                <textarea id="output" readonly spellcheck="false" placeholder="Converted HTML will appear here…"></textarea>
-                <button type="button" class="btn btn-copy" id="copyBtn">Copy to clipboard<span class="auto-badge" id="copyAutoBadge" hidden><span aria-hidden="true">⚡</span> Auto</span></button>
+                <textarea id="output" readonly spellcheck="false" placeholder="Converted HTML will appear here…" data-i18n-attr="placeholder:output.placeholder"></textarea>
+                <button type="button" class="btn btn-copy" id="copyBtn"><span id="copyLabel" data-i18n="copy">Copy to clipboard</span><span class="auto-badge" id="copyAutoBadge" hidden><span aria-hidden="true">⚡</span> <span data-i18n="copy.auto">Auto</span></span></button>
             </div>
 
             <div class="editor-section">
                 <div class="section-label">
-                    <span id="previewLabel">👁️ Preview (Anki card)</span>
+                    <span id="previewLabel">👁️ <span data-i18n="preview.label">Preview (Anki card)</span></span>
                     <span class="preview-controls">
                         <button type="button" class="chip-btn" id="cardTypeBtn" aria-haspopup="dialog"
-                                title="Card type used for the preview">🎴 <span id="cardTypeName">Default card</span></button>
+                                title="Card type used for the preview" data-i18n-attr="title:preview.cardTypeTitle">🎴 <span id="cardTypeName">Default card</span></button>
                         <label class="switch small">
                             <input type="checkbox" role="switch" id="previewNight">
                             <span class="track" aria-hidden="true"></span>
-                            <span>Night mode</span>
+                            <span data-i18n="preview.night">Night mode</span>
                         </label>
                     </span>
                 </div>
-                <iframe id="preview" title="Preview of the card in Anki" sandbox="" aria-labelledby="previewLabel"></iframe>
+                <iframe id="preview" title="Preview of the card in Anki" data-i18n-attr="title:preview.frameTitle" sandbox="" aria-labelledby="previewLabel"></iframe>
             </div>
         </div>
 
         <p class="keyboard-hint">
-            💡 <b>Shortcut:</b>
-            <kbd class="mod-key">Ctrl</kbd> + <kbd>Enter</kbd> to convert
+            💡 <b data-i18n="hint.shortcut">Shortcut:</b>
+            <kbd class="mod-key">Ctrl</kbd> + <kbd>Enter</kbd> <span data-i18n="hint.toConvert">to convert</span>
         </p>
 
         <div class="paste-help" id="pasteHelp" role="dialog" aria-labelledby="pasteHelpTitle" aria-describedby="pasteHelpText" hidden>
             <span class="paste-help-arrow" aria-hidden="true"></span>
             <p class="paste-help-title" id="pasteHelpTitle"></p>
             <p class="paste-help-text" id="pasteHelpText"></p>
-            <button type="button" class="btn btn-secondary" id="pasteHelpClose">Got it</button>
+            <button type="button" class="btn btn-secondary" id="pasteHelpClose" data-i18n="pasteHelp.gotIt">Got it</button>
+        </div>
+
+        <div class="notice-pop" id="blackHelp" role="dialog" aria-labelledby="blackHelpTitle" aria-describedby="blackHelpText" hidden>
+            <p class="notice-title" id="blackHelpTitle" data-i18n="black.title">Black text won’t show in night mode</p>
+            <p class="notice-text" id="blackHelpText"></p>
+            <div class="notice-actions">
+                <button type="button" class="btn btn-save" id="blackFix" data-i18n="black.fix">Make black automatic</button>
+                <button type="button" class="btn btn-secondary" id="blackKeep" data-i18n="black.keep">Keep black</button>
+            </div>
         </div>
 
         <dialog class="dialog" id="cardTypeDialog" aria-labelledby="cardTypeTitle">
             <form id="cardTypeForm" method="dialog">
-                <h2 id="cardTypeTitle" tabindex="-1">Card type for the preview</h2>
-                <p class="dialog-help">
+                <h2 id="cardTypeTitle" tabindex="-1" data-i18n="ct.title">Card type for the preview</h2>
+                <p class="dialog-help" data-i18n-rich="ct.help">
                     Make the preview look like your real cards. In Anki, open
                     <b>Tools → Manage Note Types</b>, select your note type, click <b>Cards…</b>
                     and copy the <b>Front template</b>, <b>Back template</b> and <b>Styling</b> boxes below.
                     Only the preview uses this: the converted HTML doesn’t change.
                 </p>
 
-                <label class="dialog-field"><span>Name <span class="optional">(optional)</span></span>
-                    <input type="text" id="ctName" maxlength="60" placeholder="e.g. Anatomy tables" autocomplete="off">
+                <label class="dialog-field"><span><span data-i18n="ct.name">Name</span> <span class="optional" data-i18n="ct.optional">(optional)</span></span>
+                    <input type="text" id="ctName" maxlength="60" placeholder="e.g. Anatomy tables" data-i18n-attr="placeholder:ct.namePlaceholder" autocomplete="off">
                 </label>
-                <label class="dialog-field"><span>Front template</span>
+                <label class="dialog-field"><span data-i18n="ct.front">Front template</span>
                     <textarea id="ctFront" rows="3" spellcheck="false"></textarea>
                 </label>
-                <label class="dialog-field"><span>Back template</span>
+                <label class="dialog-field"><span data-i18n="ct.back">Back template</span>
                     <textarea id="ctBack" rows="3" spellcheck="false"></textarea>
                 </label>
-                <label class="dialog-field"><span>Styling</span>
+                <label class="dialog-field"><span data-i18n="ct.css">Styling</span>
                     <textarea id="ctCss" rows="6" spellcheck="false"></textarea>
                 </label>
 
                 <div class="dialog-row">
-                    <label class="dialog-field"><span>Field that gets the converted HTML</span>
+                    <label class="dialog-field"><span data-i18n="ct.field">Field that gets the converted HTML</span>
                         <select id="ctField"></select>
                     </label>
-                    <label class="dialog-field"><span>Side to show</span>
+                    <label class="dialog-field"><span data-i18n="ct.side">Side to show</span>
                         <select id="ctSide">
-                            <option value="front">Front (question)</option>
-                            <option value="back">Back (answer)</option>
+                            <option value="front" data-i18n="ct.sideFront">Front (question)</option>
+                            <option value="back" data-i18n="ct.sideBack">Back (answer)</option>
                         </select>
                     </label>
                 </div>
 
-                <p class="dialog-note">
+                <p class="dialog-note" data-i18n="ct.note">
                     Scripts in templates don’t run in the preview, and fonts or images from your Anki media folder can’t be shown.
                 </p>
                 <p class="dialog-error" id="ctError" role="alert" hidden></p>
 
                 <div class="dialog-actions">
-                    <button type="button" class="btn btn-secondary" id="ctImport">Import file…</button>
+                    <button type="button" class="btn btn-secondary" id="ctImport" data-i18n="ct.import">Import file…</button>
                     <input type="file" id="ctFile" accept=".json,.css,.txt,application/json,text/css,text/plain" hidden>
-                    <button type="button" class="btn btn-secondary" id="ctExport">Export</button>
-                    <button type="button" class="btn btn-secondary" id="ctReset">Anki default</button>
+                    <button type="button" class="btn btn-secondary" id="ctExport" data-i18n="ct.export">Export</button>
+                    <button type="button" class="btn btn-secondary" id="ctReset" data-i18n="ct.reset">Anki default</button>
                     <span class="dialog-spacer"></span>
-                    <button type="button" class="btn btn-secondary" id="ctCancel">Cancel</button>
-                    <button type="submit" class="btn btn-save" id="ctSave">Save</button>
+                    <button type="button" class="btn btn-secondary" id="ctCancel" data-i18n="ct.cancel">Cancel</button>
+                    <button type="submit" class="btn btn-save" id="ctSave" data-i18n="ct.save">Save</button>
                 </div>
             </form>
         </dialog>
 
         <footer class="footer">
-            Everything runs in your browser — nothing is uploaded.
-            <a href="https://github.com/Batoch/wordtoanki">Source on GitHub</a>
+            <span data-i18n="footer.text">Everything runs in your browser — nothing is uploaded.</span>
+            <a href="https://github.com/Batoch/wordtoanki" data-i18n="footer.source">Source on GitHub</a>
         </footer>
     </main>
 
-    <script src="cleaner.js?v=13"></script>
-    <script src="cardtype.js?v=13"></script>
-    <script src="app.js?v=13"></script>
+    <script src="cleaner.js?v=14"></script>
+    <script src="cardtype.js?v=14"></script>
+    <script src="i18n.js?v=14"></script>
+    <script src="app.js?v=14"></script>
 </body>
 </html>

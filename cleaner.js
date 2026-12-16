@@ -23,11 +23,13 @@
         keepFonts: false,            // font-family (and the `font` shorthand)
         keepFontSizes: false,        // font-size (and the `font` shorthand)
         keepColors: true,            // text color
+        keepBlackText: false,        // false: black text/borders follow the card color (readable in night mode)
         keepHighlights: true,        // background / highlight / cell shading
         keepBold: true,
         keepItalic: true,
         keepUnderline: true,
         keepParagraphSpacing: false, // Word's space after paragraphs (8pt by default)
+        keepListLayout: false,       // false: Word's typed bullets/numbers become real <ul>/<ol> lists
         keepTableStyle: false        // false: collapse + outer border + full width on every table
     });
 
@@ -165,6 +167,72 @@
             .replace(/"/g, '&quot;');
     }
 
+    const styleOf = el => parseStyle(el.getAttribute('style'));
+
+    /** The value of `prop` in the element's own style attribute (lowercase), or ''. */
+    function ownValue(el, prop) {
+        let value = '';
+        for (const [p, v] of styleOf(el)) if (p === prop) value = v.trim().toLowerCase();
+        return value;
+    }
+
+    /** Does an ancestor of `el` (inside the body) pass `test`? */
+    function inherited(el, test) {
+        for (let a = el.parentElement; a && tagOf(a) !== 'body' && tagOf(a) !== 'html'; a = a.parentElement) {
+            if (test(a)) return true;
+        }
+        return false;
+    }
+
+    const isBoldEl = a => {
+        const w = ownValue(a, 'font-weight');
+        if (w) return /bold/.test(w) || parseInt(w, 10) >= 600;
+        return /^(b|strong|th|h[1-6])$/.test(tagOf(a));
+    };
+    const isItalicEl = a => {
+        const s = ownValue(a, 'font-style');
+        if (s) return s !== 'normal';
+        return /^(i|em|cite|var|dfn|address)$/.test(tagOf(a));
+    };
+    const isDecoratedEl = a => {
+        const d = ownValue(a, 'text-decoration') || ownValue(a, 'text-decoration-line');
+        if (d) return d !== 'none';
+        return /^(u|ins|s|strike|del)$/.test(tagOf(a)) || (tagOf(a) === 'a' && a.hasAttribute('href'));
+    };
+    const isRaisedEl = a => {
+        const v = ownValue(a, 'vertical-align');
+        if (v) return v !== 'baseline';
+        return /^(sub|sup)$/.test(tagOf(a));
+    };
+
+    /**
+     * Declarations that only restate the default (Google Docs writes them on
+     * every run of text: font-weight:400, font-style:normal…). They are
+     * removed unless an ancestor changes that default, so Word's
+     * "font-weight:normal inside a bold heading" keeps working.
+     */
+    function isRedundant(el, tag, prop, value) {
+        const v = value.trim().toLowerCase();
+        if (prop === 'background-color' || prop === 'background') return v === 'transparent' || v === 'none';
+        if (prop === 'font-weight') return (v === 'normal' || v === '400') && !inherited(el, isBoldEl);
+        if (prop === 'font-style') return v === 'normal' && !inherited(el, isItalicEl);
+        if (prop === 'text-decoration' || prop === 'text-decoration-line') return v === 'none' && !inherited(el, isDecoratedEl);
+        if (prop === 'vertical-align') return v === 'baseline' && INLINE_FORMAT_TAGS.has(tag) && !inherited(el, isRaisedEl);
+        if (/^font-variant/.test(prop)) {
+            return v === 'normal' && !inherited(el, a => styleOf(a).some(([p, w]) => /^font-variant/.test(p) && w.trim().toLowerCase() !== 'normal'));
+        }
+        if (prop === 'white-space') {
+            if (el.closest('pre')) return false;
+            // The cleaner collapses spaces anyway; "normal" only matters under a nowrap ancestor.
+            return /^(pre|pre-wrap|pre-line|break-spaces)$/.test(v) || (v === 'normal' && !inherited(el, a => !!ownValue(a, 'white-space')));
+        }
+        return false;
+    }
+
+    // Black, written in any of the ways Word and Google Docs use.
+    const BLACK = /^(black|#000|#000000|#000000ff|rgba?\(\s*0\s*,\s*0\s*,\s*0\s*(,\s*(1|1\.0+|100%)\s*)?\))$/i;
+    const BLACK_IN_VALUE = /(^|[\s,])(black|#000000|#000|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\))(?=$|[\s,;])/gi;
+
     // ------------------------------------------------------------- sanitizing
 
     /** Remove anything that could run code or load active content. */
@@ -271,8 +339,30 @@
             .join('<br>');
     }
 
+    /**
+     * Word list paragraph that holds `node`: a <p> whose style says which list
+     * and level it belongs to (`mso-list: l0 level2 lfo1`). Headings stay as
+     * they are: numbered headings are titles, not lists.
+     */
+    function listParagraph(node) {
+        const p = node.parentElement && node.parentElement.closest('p');
+        if (!p || !/\blevel\d+/i.test(ownValue(p, 'mso-list'))) return null;
+        return p;
+    }
+
+    /** Word's typed marker → a text label (old behaviour) or a list item marker. */
+    function placeMarker(body, opts, node, marker, insertText) {
+        const p = !opts.keepListLayout && marker ? listParagraph(node) : null;
+        if (p) {
+            if (!p.hasAttribute('data-w2a-marker')) p.setAttribute('data-w2a-marker', marker);
+            return;
+        }
+        const label = BULLET_MAP[marker] || marker;
+        insertText(body.ownerDocument.createTextNode(label ? label + '\u00a0' : ''));
+    }
+
     /** Handle Word's <![if !supportLists]> … <![endif]> fake bullets and similar blocks. */
-    function processConditionalBlocks(body) {
+    function processConditionalBlocks(body, opts) {
         for (const start of comments(body)) {
             if (!start.parentNode) continue;
             const kind = (start.data || '').trim().match(/^\[if !(\w+)\]$/i);
@@ -290,10 +380,9 @@
             const parent = start.parentNode;
             if (type === 'supportlists') {
                 const raw = between.map(n => n.textContent).join('');
-                const marker = raw.replace(/[\s ]+/g, ' ').trim().split(' ')[0] || '';
-                const label = BULLET_MAP[marker] || marker;
+                const marker = raw.replace(/[\s\u00a0]+/g, ' ').trim().split(' ')[0] || '';
                 between.forEach(n => parent.removeChild(n));
-                if (label) parent.insertBefore(body.ownerDocument.createTextNode(label + ' '), end);
+                placeMarker(body, opts, end, marker, text => { if (text.data) parent.insertBefore(text, end); });
             } else if (type === 'supportlinebreaknewline') {
                 // Word duplicates the final line break of a paragraph here.
                 between.forEach(n => parent.removeChild(n));
@@ -308,19 +397,167 @@
             const ignore = parseStyle(el.getAttribute('style'))
                 .some(([p, v]) => p === 'mso-list' && /^ignore$/i.test(v));
             if (!ignore) continue;
-            const marker = el.textContent.replace(/[\s ]+/g, ' ').trim().split(' ')[0] || '';
-            const label = BULLET_MAP[marker] || marker;
+            const marker = el.textContent.replace(/[\s\u00a0]+/g, ' ').trim().split(' ')[0] || '';
             // Also replace wrappers that only hold the marker (they carry the Symbol font).
             let target = el;
             while (target.parentNode && tagOf(target.parentNode) === 'span' &&
                    target.parentNode.textContent.trim() === el.textContent.trim()) {
                 target = target.parentNode;
             }
-            target.parentNode.replaceChild(body.ownerDocument.createTextNode(label ? label + ' ' : ''), target);
+            const parent = target.parentNode;
+            placeMarker(body, opts, target, marker, text => parent.insertBefore(text, target));
+            parent.removeChild(target);
         }
     }
 
-    function cleanStyle(el, opts) {
+    const ROMAN = { i: 1, v: 5, x: 10 };
+    function romanValue(s) {
+        let total = 0;
+        const chars = s.toLowerCase().split('');
+        chars.forEach((c, i) => {
+            const v = ROMAN[c];
+            total += v < (ROMAN[chars[i + 1]] || 0) ? -v : v;
+        });
+        return total;
+    }
+
+    /** "3." → numbered from 3, "b)" → letters from b, "·" → bullet… */
+    function parseMarker(marker) {
+        let m;
+        if ((m = marker.match(/^\(?(\d+(?:\.\d+)*)[.)]?$/))) {
+            return { ordered: true, type: '1', start: parseInt(m[1].split('.').pop(), 10) };
+        }
+        if ((m = marker.match(/^\(?([ivx]+)[.)]$/i))) {
+            return { ordered: true, type: m[1] === m[1].toLowerCase() ? 'i' : 'I', start: romanValue(m[1]) };
+        }
+        if ((m = marker.match(/^\(?([a-z])[.)]$/i))) {
+            const lower = m[1] === m[1].toLowerCase();
+            return { ordered: true, type: lower ? 'a' : 'A', start: m[1].toLowerCase().charCodeAt(0) - 96 };
+        }
+        const bullet = BULLET_MAP[marker] || marker;
+        return { ordered: false, type: bullet, start: 1 };
+    }
+
+    const DEFAULT_BULLETS = ['disc', 'circle', 'square'];
+    const BULLET_STYLES = { '•': 'disc', '◦': 'circle', '▪': 'square', '■': 'square', '-': '"- "', '–': '"– "' };
+
+    /**
+     * Turn runs of marked Word list paragraphs into real nested <ul>/<ol>
+     * lists. Levels come from `mso-list: lN levelM`; a new list starts when
+     * the Word list, the kind (bullets / numbers) or the numbering changes.
+     */
+    function buildLists(body) {
+        const doc = body.ownerDocument;
+        const done = new Set();
+        for (const first of Array.from(body.querySelectorAll('p[data-w2a-marker]'))) {
+            if (done.has(first)) continue;
+            const run = [];
+            for (let n = first; n; n = n.nextSibling) {
+                if (n.nodeType === TEXT && !n.data.trim()) continue;
+                if (n.nodeType === ELEMENT && tagOf(n) === 'p' && n.hasAttribute('data-w2a-marker')) {
+                    run.push(n);
+                    done.add(n);
+                    continue;
+                }
+                break;
+            }
+            const parent = first.parentNode;
+            const anchor = doc.createTextNode('');
+            parent.insertBefore(anchor, first);
+            const stack = [];
+            for (const p of run) {
+                const info = parseMarker(p.getAttribute('data-w2a-marker'));
+                const mso = ownValue(p, 'mso-list');
+                const level = parseInt((mso.match(/level(\d+)/) || [0, 1])[1], 10);
+                const id = (mso.match(/^\s*(l\d+)/) || [0, ''])[1];
+                while (stack.length && stack[stack.length - 1].level > level) stack.pop();
+                let top = stack[stack.length - 1];
+                if (top && top.level === level &&
+                    (top.ordered !== info.ordered || top.type !== info.type || (top.id !== id && stack.length === 1))) {
+                    stack.pop(); // same level, different list: a new list next to it
+                    top = stack[stack.length - 1];
+                }
+                if (!top || top.level < level) {
+                    const list = doc.createElement(info.ordered ? 'ol' : 'ul');
+                    const depth = stack.length; // 0 = outermost
+                    if (info.ordered) {
+                        if (info.type !== '1') list.setAttribute('type', info.type);
+                        if (info.start !== 1) list.setAttribute('start', String(info.start));
+                    } else {
+                        const style = BULLET_STYLES[info.type] || `"${info.type.replace(/["\\]/g, '')} "`;
+                        if (style !== DEFAULT_BULLETS[Math.min(depth, 2)]) list.setAttribute('style', `list-style-type: ${style}`);
+                    }
+                    if (top && top.lastLi) {
+                        top.lastLi.appendChild(list);
+                    } else {
+                        // Anki centers cards by default: align the items left, as in Word
+                        // (bullets would otherwise stay far left of centered text).
+                        const style = list.getAttribute('style');
+                        list.setAttribute('style', (style ? style + '; ' : '') + 'text-align: left');
+                        parent.insertBefore(list, anchor);
+                    }
+                    top = { list, level, id, ordered: info.ordered, type: info.type, lastLi: null };
+                    stack.push(top);
+                }
+                const li = doc.createElement('li');
+                // The paragraph's look (color, alignment…) without Word's hanging indent.
+                const decls = styleOf(p).filter(([prop]) => !/^(margin|padding|text-indent|mso-list)/.test(prop));
+                if (decls.length) li.setAttribute('style', serializeStyle(decls));
+                while (p.firstChild) li.appendChild(p.firstChild);
+                top.list.appendChild(li);
+                top.lastLi = li;
+                parent.removeChild(p);
+            }
+            parent.removeChild(anchor);
+        }
+    }
+
+    /**
+     * Real lists from Google Docs / Word online wrap each item in a <p>:
+     * unwrap it (its margins would space the items out in Anki) and drop
+     * bullet styles that only restate the default.
+     */
+    function tidyListItems(body) {
+        for (const li of Array.from(body.querySelectorAll('li'))) {
+            const paragraphs = Array.from(li.children).filter(c => tagOf(c) === 'p');
+            if (paragraphs.length === 1 && li.firstElementChild === paragraphs[0]) {
+                const p = paragraphs[0];
+                let decls = styleOf(li);
+                for (const [prop, value] of styleOf(p)) {
+                    if (!/^(margin|padding)/.test(prop)) decls = setDecl(decls, prop, value);
+                }
+                if (decls.length) li.setAttribute('style', serializeStyle(decls));
+                unwrap(p);
+            }
+            const list = li.parentElement;
+            const kind = ownValue(li, 'list-style-type');
+            if (kind && list) {
+                let depth = 0;
+                for (let a = list.parentElement; a; a = a.parentElement) if (/^(ul|ol)$/.test(tagOf(a))) depth++;
+                const usual = tagOf(list) === 'ol' ? 'decimal' : DEFAULT_BULLETS[Math.min(depth, 2)];
+                if (kind === usual) {
+                    const rest = styleOf(li).filter(([prop]) => prop !== 'list-style-type');
+                    if (rest.length) li.setAttribute('style', serializeStyle(rest));
+                    else li.removeAttribute('style');
+                }
+            }
+        }
+    }
+
+    /** <b style="font-weight:normal"> (Google Docs wraps everything in one) is not bold. */
+    function unboldFakeBold(body) {
+        for (const el of Array.from(body.querySelectorAll('b, strong'))) {
+            const w = ownValue(el, 'font-weight');
+            if (w !== 'normal' && w !== '400') continue;
+            const span = body.ownerDocument.createElement('span');
+            const style = el.getAttribute('style');
+            if (style) span.setAttribute('style', style);
+            while (el.firstChild) span.appendChild(el.firstChild);
+            el.parentNode.replaceChild(span, el);
+        }
+    }
+
+    function cleanStyle(el, opts, counts) {
         const tag = tagOf(el);
         let decls = parseStyle(el.getAttribute('style'));
 
@@ -339,8 +576,22 @@
             if (p === 'font-weight' && !opts.keepBold) return false;
             if (p === 'font-style' && !opts.keepItalic) return false;
             if ((p === 'text-decoration' || p === 'text-decoration-line') && !opts.keepUnderline && /underline/i.test(v)) return false;
+            if (isRedundant(el, tag, p, v)) return false;
+            if (p === 'color' && BLACK.test(v.replace(/\s*!important$/i, '').trim())) {
+                if (!opts.keepBlackText) return false; // black = the card's own text color
+                counts.black++;
+            }
             return true;
-        }).map(([p, v]) => [p, v.replace(/\bwindowtext\b/gi, 'currentColor')]);
+        }).map(([p, v]) => {
+            v = v.replace(/\bwindowtext\b/gi, 'currentColor');
+            if (/^border/.test(p) && BLACK_IN_VALUE.test(v)) {
+                BLACK_IN_VALUE.lastIndex = 0;
+                if (opts.keepBlackText) counts.black++;
+                else v = v.replace(BLACK_IN_VALUE, '$1currentColor');
+            }
+            BLACK_IN_VALUE.lastIndex = 0;
+            return [p, v];
+        });
         const compact = tag === 'p' && !opts.keepParagraphSpacing;
         decls = normalizeBox(decls, 'margin', compact ? { bottom: '0' } : null);
         decls = normalizeBox(decls, 'padding', null);
@@ -459,7 +710,9 @@
 
     /**
      * Clean Word HTML for Anki.
-     * @returns {{ html: string, localImages: number }}
+     * @returns {{ html: string, localImages: number, blackText: number }}
+     *   blackText: black colors left in the output (only with keepBlackText),
+     *   unreadable in Anki's night mode.
      */
     function cleanWordHtml(html, options) {
         const opts = Object.assign({}, DEFAULT_OPTIONS, options || {});
@@ -468,8 +721,11 @@
 
         inlineClassStyles(doc);   // no-op when the HTML was already prepared
         sanitizeTree(body);
-        processConditionalBlocks(body);
+        processConditionalBlocks(body, opts);
+        buildLists(body);
+        unboldFakeBold(body);
 
+        const counts = { black: 0 };
         for (const el of elements(body)) {
             if (!el.parentNode) continue;
             const tag = tagOf(el);
@@ -481,10 +737,11 @@
             if ((tag === 'i' || tag === 'em') && !opts.keepItalic) { unwrap(el); continue; }
             if (tag === 'u' && !opts.keepUnderline) { unwrap(el); continue; }
 
-            cleanStyle(el, opts);
+            cleanStyle(el, opts, counts);
             cleanAttributes(el);
         }
 
+        tidyListItems(body);
         normalizeWhitespace(body);
         removeEmptyInline(body);
 
@@ -494,7 +751,7 @@
             if (!/^(https?:|data:image\/)/.test(src)) localImages++;
         }
 
-        return { html: formatOutput(body.innerHTML), localImages };
+        return { html: formatOutput(body.innerHTML), localImages, blackText: counts.black };
     }
 
     return {

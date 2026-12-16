@@ -146,7 +146,49 @@ a { color: var(--accent); }
     gap: 12px;
     margin-bottom: 24px;
     position: relative;
+    padding: 0 132px; /* room for the buttons on the right, title stays centered */
 }
+
+.header-actions {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Language: a small chip ("🌐 FR") over a transparent native <select>. */
+.lang-select {
+    position: relative;
+    display: inline-flex;
+    border-radius: 999px;
+}
+.lang-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.lang-select:hover .lang-chip { background: var(--border); }
+.lang-select select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 16px; /* no zoom on iOS */
+}
+.lang-select:focus-within .lang-chip { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 h1 {
     font-size: 28px;
@@ -155,10 +197,7 @@ h1 {
 }
 
 .icon-btn {
-    position: absolute;
-    right: 0;
-    top: 50%;
-    transform: translateY(-50%);
+    flex: none;
     width: 40px;
     height: 40px;
     border-radius: 50%;
@@ -392,6 +431,28 @@ h1 {
     margin-bottom: 10px;
 }
 
+.tip-heads {
+    display: flex;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    overflow: hidden;
+}
+.tip-heads > span {
+    flex: 1;
+    padding: 4px 8px;
+    background: #f3f4f6;
+    color: #4b5563;
+}
+.tip-heads > span + span {
+    background: #e0e7ff;
+    color: #3730a3;
+    border-left: 1px solid #e5e7eb;
+}
+.tip-heads + img { border-radius: 0 0 6px 6px; }
+
 .tip img {
     display: block;
     width: 100%;
@@ -536,6 +597,44 @@ h1 {
     vertical-align: 1px;
 }
 .auto-badge[hidden] { display: none; }
+.btn-copy.copied { background: var(--copy-hover); }
+.btn-copy.copied .auto-badge { display: none; }
+
+/* Button inside the status line (e.g. "Undo" after Clear all) */
+.status-action {
+    font: inherit;
+    font-weight: 700;
+    color: var(--accent);
+    background: none;
+    border: none;
+    padding: 0 2px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.status-action:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+
+/* Pop-up at the bottom right (black text unreadable in night mode) */
+.notice-pop {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 30;
+    width: min(380px, calc(100vw - 32px));
+    padding: 14px 16px;
+    background: var(--surface);
+    color: var(--text);
+    border: 2px solid var(--warn-border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+    font-size: 14px;
+    line-height: 1.45;
+}
+.notice-pop[hidden] { display: none; }
+.notice-title { font-weight: 700; margin-bottom: 4px; }
+.notice-title::before { content: '🌙 '; }
+.notice-text { color: var(--text-2); margin-bottom: 12px; }
+.notice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.notice-actions .btn { min-height: 34px; min-width: 0; padding: 6px 14px; flex: none; }
 
 /* Convert button + its "auto" switch, side by side in one pill */
 /* Same width as "Clear all"; the "auto" switch sits on the right and the
@@ -851,7 +950,7 @@ kbd {
         box-shadow: none;
     }
 
-    .app-header { justify-content: flex-start; padding-right: 48px; }
+    .app-header { justify-content: flex-start; padding: 0 124px 0 0; }
     h1 { font-size: 21px; text-align: left; }
 
     .settings-bar { flex-direction: column; align-items: stretch; }

@@ -127,12 +127,12 @@
 
     /** Validate a card type coming from storage or an imported file. */
     function normalizeCardType(data) {
-        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Not a card type.');
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw Object.assign(new Error('Not a card type.'), { code: 'notCardType' });
         const out = {};
         for (const key of ['name', 'front', 'back', 'css', 'field']) {
             const value = data[key] === undefined ? DEFAULT_CARD_TYPE[key] : data[key];
-            if (typeof value !== 'string') throw new Error(`"${key}" must be text.`);
-            if (value.length > MAX_LENGTH) throw new Error(`"${key}" is too long.`);
+            if (typeof value !== 'string') throw Object.assign(new Error(`"${key}" must be text.`), { code: 'notText', field: key });
+            if (value.length > MAX_LENGTH) throw Object.assign(new Error(`"${key}" is too long.`), { code: 'tooLong', field: key });
             out[key] = value;
         }
         out.name = out.name.trim().slice(0, 60);

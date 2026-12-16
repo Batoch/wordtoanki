@@ -4,6 +4,7 @@
 
     const { cleanWordHtml, prepareClipboardHtml, textToHtml, DEFAULT_OPTIONS } = window.WordCleaner;
     const { DEFAULT_CARD_TYPE, fieldNames, renderCard, normalizeCardType, isDefault } = window.CardType;
+    const { LANGS, detect, translator } = window.I18n;
 
     const $ = id => document.getElementById(id);
     const inputDiv = $('input-div');
@@ -22,6 +23,7 @@
     const SETTINGS_KEY = 'w2a.settings';
     const THEME_KEY = 'w2a.theme';
     const CARD_TYPE_KEY = 'w2a.cardType';
+    const LANG_KEY = 'w2a.lang';
 
     // ------------------------------------------------------------- settings
 
@@ -44,6 +46,14 @@
     function storageRemove(key) {
         try { localStorage.removeItem(key); return true; } catch (e) { return false; }
     }
+
+    // ------------------------------------------------------------- language
+
+    // "auto" follows the browser's languages; the language button can force one.
+    let langChoice = Object.prototype.hasOwnProperty.call(LANGS, storageGet(LANG_KEY)) ? storageGet(LANG_KEY) : 'auto';
+    const browserLang = () => detect(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
+    let lang = langChoice === 'auto' ? browserLang() : langChoice;
+    let t = translator(lang);
 
     function loadCardType() {
         try {
@@ -102,8 +112,17 @@
     // --------------------------------------------------------------- status
 
     let statusTimer = null;
-    function updateStatus(message, type = '') {
+    /** @param {{label: string, run: Function}=} action  a button shown after the message (e.g. Undo) */
+    function updateStatus(message, type = '', action = null) {
         status.textContent = message;
+        if (action) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'status-action';
+            button.textContent = action.label;
+            button.addEventListener('click', action.run);
+            status.append(' ', button);
+        }
         status.className = 'status ' + type;
         clearTimeout(statusTimer);
         if (type === 'success') statusTimer = setTimeout(() => { status.className = 'status'; }, 3000);
@@ -140,22 +159,23 @@ img { max-width: 100%; height: auto; }
 </head><body class="card${night ? ' nightMode night_mode' : ''}"><div id="qa">${body}</div></body></html>`;
     }
 
+    let imageCount = 0;
     function renderImageWarning(count) {
+        imageCount = count;
         if (!count) {
             imageWarning.hidden = true;
             imageWarning.textContent = '';
             return;
         }
         imageWarning.hidden = false;
-        imageWarning.textContent = `⚠️ ${count > 1 ? `${count} images come` : '1 image comes'} from a temporary ` +
-            'folder on your computer (Word stores pasted images there) and won’t show up in Anki. ' +
-            'Copy each image on its own in Word and paste it directly into the Anki field.';
+        imageWarning.textContent = t(count > 1 ? 'imageWarning.many' : 'imageWarning.one', { count });
     }
 
     function clearResults() {
         output.value = '';
         sizeInfo.textContent = '';
         renderImageWarning(0);
+        renderBlackHelp(0);
         renderPreview('');
         converted = false;
     }
@@ -164,16 +184,17 @@ img { max-width: 100%; height: auto; }
     function runConversion(how = {}) {
         const source = inputDiv.innerHTML.trim();
         if (!inputDiv.textContent.trim() && !inputDiv.querySelector('img, table')) {
-            if (!how.quiet) updateStatus('Nothing to convert — paste something first', 'error');
+            if (!how.quiet) updateStatus(t('status.nothingToConvert'), 'error');
             clearResults();
             return;
         }
 
-        const { html, localImages } = cleanWordHtml(source, settings.options);
+        const { html, localImages, blackText } = cleanWordHtml(source, settings.options);
 
         output.value = html;
         renderPreview(html);
         renderImageWarning(localImages);
+        renderBlackHelp(blackText);
 
         const before = byteLength(source);
         const after = byteLength(html);
@@ -181,7 +202,7 @@ img { max-width: 100%; height: auto; }
         sizeInfo.textContent = `${formatSize(before)} → ${formatSize(after)}` + (saved > 0 ? ` (−${saved}%)` : '');
 
         converted = true;
-        if (!how.quiet) updateStatus(how.auto ? 'Auto-converted' : 'Converted', 'success');
+        if (!how.quiet) updateStatus(t(how.auto ? 'status.autoConverted' : 'status.converted'), 'success');
 
         if (how.copy) copyToClipboard({ quiet: how.quiet });
     }
@@ -190,7 +211,8 @@ img { max-width: 100%; height: auto; }
 
     function loadContent(html, kind) {
         inputDiv.innerHTML = html;
-        updateStatus(kind === 'html' ? 'Pasted (rich HTML)' : 'Pasted (plain text)');
+        undoState = null;
+        updateStatus(t(kind === 'html' ? 'status.pastedHtml' : 'status.pastedText'));
         if (settings.autoConvert) {
             runConversion({ auto: true, copy: settings.autoCopy });
         } else if (converted) {
@@ -227,21 +249,6 @@ img { max-width: 100%; height: auto; }
     const PASTE_KEYS = IS_MAC ? '⌘V' : 'Ctrl+V';
     let blockedHelpShown = false;
     let watchedPermission = null;
-
-    const PASTE_HELP = {
-        prompt: {
-            title: 'Allow clipboard access',
-            text: 'Your browser is asking if this site may see what you copy: click **Allow** in its message, under the address bar. It’s only needed once.'
-        },
-        blocked: {
-            title: 'Clipboard access is blocked',
-            text: `Click the crossed-out clipboard icon in the address bar, choose **Always allow**, click **Done**, then reload the page. Until then, paste with **${PASTE_KEYS}**.`
-        },
-        pasteButton: {
-            title: 'One more click to paste',
-            text: 'When you click the empty box, your browser shows a small **Paste** button next to the pointer: click it to paste.'
-        }
-    };
 
     /** Text with **bold** parts → DOM nodes (no HTML injection). */
     function richText(el, text) {
@@ -284,9 +291,8 @@ img { max-width: 100%; height: auto; }
 
     function showPasteHelp(mode, force = false) {
         if (!force && storageGet(PASTE_HELP_DISMISSED_KEY)) return; // the status line still explains it
-        const info = PASTE_HELP[mode];
-        $('pasteHelpTitle').textContent = info.title;
-        richText($('pasteHelpText'), info.text);
+        $('pasteHelpTitle').textContent = t(`pasteHelp.${mode}.title`);
+        richText($('pasteHelpText'), t(`pasteHelp.${mode}.text`, { keys: PASTE_KEYS }));
         pasteHelp.dataset.mode = mode;
         pasteHelp.dataset.arrow = 'up';
         pasteHelp.hidden = false;
@@ -307,7 +313,7 @@ img { max-width: 100%; height: auto; }
                     refreshClipboardAccess();
                     if (status.state === 'granted' && !pasteHelp.hidden && pasteHelp.dataset.mode !== 'pasteButton') {
                         hidePasteHelp();
-                        updateStatus('Clipboard access allowed — click the empty box to paste', 'success');
+                        updateStatus(t('status.accessAllowed'), 'success');
                     }
                 });
             }
@@ -320,7 +326,7 @@ img { max-width: 100%; height: auto; }
     /** First steps when the user turns auto-paste on. */
     async function onAutoPasteEnabled(force = false) {
         if (!navigator.clipboard || !navigator.clipboard.read) {
-            updateStatus(`Auto-paste is not supported by this browser — use ${PASTE_KEYS}`, 'error');
+            updateStatus(t('status.pasteUnsupported', { keys: PASTE_KEYS }), 'error');
             return;
         }
         const permission = await clipboardPermission();
@@ -335,7 +341,7 @@ img { max-width: 100%; height: auto; }
         if (permission.state === 'granted') return;
         if (permission.state === 'denied') {
             blockedHelpShown = true;
-            updateStatus(`Clipboard access denied — use ${PASTE_KEYS}`, 'error');
+            updateStatus(t('status.accessDenied', { keys: PASTE_KEYS }), 'error');
             showPasteHelp('blocked', force);
             return;
         }
@@ -344,7 +350,7 @@ img { max-width: 100%; height: auto; }
         try {
             await navigator.clipboard.read(); // content ignored: this only asks for the permission
             hidePasteHelp();
-            updateStatus('Clipboard access allowed — click the empty box to paste', 'success');
+            updateStatus(t('status.accessAllowed'), 'success');
         } catch (err) {
             await afterClipboardRefused();
         }
@@ -355,7 +361,7 @@ img { max-width: 100%; height: auto; }
     async function afterClipboardRefused() {
         const permission = await clipboardPermission();
         if (permission && permission.state === 'denied') {
-            updateStatus(`Clipboard access denied — use ${PASTE_KEYS}`, 'error');
+            updateStatus(t('status.accessDenied', { keys: PASTE_KEYS }), 'error');
             if (pasteHelp.dataset.mode === 'prompt' || !blockedHelpShown) {
                 blockedHelpShown = true;
                 showPasteHelp('blocked');
@@ -364,7 +370,7 @@ img { max-width: 100%; height: auto; }
         }
         refreshClipboardAccess();
         if (!pasteHelp.hidden && pasteHelp.dataset.mode === 'prompt') hidePasteHelp();
-        if (permission) updateStatus('Clipboard access not allowed yet — click the empty box to ask again', 'error');
+        if (permission) updateStatus(t('status.accessNotYet'), 'error');
     }
 
     $('pasteHelpClose').addEventListener('click', () => {
@@ -378,7 +384,7 @@ img { max-width: 100%; height: auto; }
     inputDiv.addEventListener('click', async () => {
         if (!settings.autoPaste || inputDiv.textContent.trim() || inputDiv.querySelector('img, table')) return;
         if (!navigator.clipboard || !navigator.clipboard.read) {
-            updateStatus(`Auto-paste is not supported by this browser — use ${PASTE_KEYS}`, 'error');
+            updateStatus(t('status.pasteUnsupported', { keys: PASTE_KEYS }), 'error');
             return;
         }
         const permission = await clipboardPermission();
@@ -398,9 +404,9 @@ img { max-width: 100%; height: auto; }
                     return;
                 }
             }
-            updateStatus('Clipboard is empty', 'error');
+            updateStatus(t('status.clipboardEmpty'), 'error');
         } catch (err) {
-            updateStatus(`Clipboard access denied — use ${PASTE_KEYS}`, 'error');
+            updateStatus(t('status.accessDenied', { keys: PASTE_KEYS }), 'error');
             await afterClipboardRefused();
         }
     });
@@ -408,6 +414,7 @@ img { max-width: 100%; height: auto; }
     // Manual edits: the output follows live (no automatic copy while typing).
     let editTimer = null;
     inputDiv.addEventListener('input', () => {
+        undoState = null;
         clearTimeout(editTimer);
         editTimer = setTimeout(() => {
             if (!inputDiv.textContent.trim() && !inputDiv.querySelector('img, table')) {
@@ -423,21 +430,36 @@ img { max-width: 100%; height: auto; }
 
     async function copyToClipboard({ quiet = false } = {}) {
         if (!output.value) {
-            updateStatus('Nothing to copy', 'error');
+            updateStatus(t('status.nothingToCopy'), 'error');
             return;
         }
         try {
             await navigator.clipboard.writeText(output.value);
-            if (!quiet) updateStatus('✓ Copied!', 'success');
+            if (!quiet) updateStatus(t('status.copied'), 'success');
+            flashCopied();
             setCopyFailed(false);
         } catch (err) {
             // Fallback for browsers without the async clipboard API.
             output.focus();
             output.select();
             const ok = document.execCommand && document.execCommand('copy');
-            updateStatus(ok ? '✓ Copied!' : 'Copy failed — select the output and copy it manually', ok ? 'success' : 'error');
+            updateStatus(t(ok ? 'status.copied' : 'status.copyFailed'), ok ? 'success' : 'error');
+            if (ok) flashCopied();
             setCopyFailed(!ok);
         }
+    }
+
+    // The button itself says "✓ Copied" for a moment (the status line can be far away).
+    let copyFlashTimer = null;
+    function flashCopied() {
+        const label = $('copyLabel');
+        label.textContent = t('copy.done');
+        $('copyBtn').classList.add('copied');
+        clearTimeout(copyFlashTimer);
+        copyFlashTimer = setTimeout(() => {
+            label.textContent = t('copy');
+            $('copyBtn').classList.remove('copied');
+        }, 1500);
     }
 
     // ------------------------------------------- clipboard access indicators
@@ -448,16 +470,7 @@ img { max-width: 100%; height: auto; }
     const clipAccess = { read: 'unknown', write: 'ok' }; // read: known once the browser answers
     let copyFailed = false;      // the last copy failed, even with the fallback
     let writePermission = null;
-    const ACCESS_NOTES = {
-        read: {
-            pending: ['Allow access', 'The browser hasn’t allowed this site to read the clipboard yet: click to ask'],
-            blocked: ['Access blocked', 'The browser blocks reading the clipboard: click to see how to unblock it'],
-            unsupported: ['Not supported', `This browser can’t read the clipboard: paste with ${PASTE_KEYS}`]
-        },
-        write: {
-            blocked: ['Copy blocked', 'The browser refused to copy the output: click to try again']
-        }
-    };
+    const ACCESS_NOTES = { read: ['pending', 'blocked', 'unsupported'], write: ['blocked'] };
 
     function setCopyFailed(failed) {
         if (copyFailed === failed) return;
@@ -486,8 +499,8 @@ img { max-width: 100%; height: auto; }
             const before = clipAccess.read;
             clipAccess.read = !read || read.state === 'granted' ? 'ok' : read.state === 'denied' ? 'blocked' : 'pending';
             // Access just allowed: the "denied" / "not allowed yet" line is out of date.
-            if (before !== 'ok' && clipAccess.read === 'ok' && status.textContent.startsWith('Clipboard access')) {
-                updateStatus('Clipboard access allowed — click the empty box to paste', 'success');
+            if (before !== 'ok' && clipAccess.read === 'ok' && [t('status.accessDenied', { keys: PASTE_KEYS }), t('status.accessNotYet')].includes(status.textContent)) {
+                updateStatus(t('status.accessAllowed'), 'success');
             }
         }
         const write = await clipboardWritePermission();
@@ -498,8 +511,7 @@ img { max-width: 100%; height: auto; }
     function renderAccess(box, note, kind, enabled) {
         const state = enabled ? clipAccess[kind] : 'ok';
         const label = box.closest('.switch');
-        const info = ACCESS_NOTES[kind][state];
-        if (!info) {
+        if (!ACCESS_NOTES[kind].includes(state)) {
             delete label.dataset.access;
             note.hidden = true;
             note.textContent = '';
@@ -507,8 +519,8 @@ img { max-width: 100%; height: auto; }
         }
         label.dataset.access = state;
         note.dataset.access = state;
-        note.textContent = info[0];
-        note.title = info[1];
+        note.textContent = t(`access.${kind}.${state}`);
+        note.title = t(`access.${kind}.${state}.title`, { keys: PASTE_KEYS });
         note.hidden = false;
     }
 
@@ -518,12 +530,12 @@ img { max-width: 100%; height: auto; }
         updatePlaceholder();
         const autoCopies = settings.autoCopy && clipAccess.write === 'ok';
         $('copyAutoBadge').hidden = !autoCopies;
-        $('copyBtn').title = autoCopies ? 'The output is also copied automatically after each conversion' : '';
+        $('copyBtn').title = autoCopies ? t('copy.autoTitle') : '';
     }
 
     $('autoPasteNote').addEventListener('click', () => {
         if (clipAccess.read === 'unsupported') {
-            updateStatus(`Auto-paste is not supported by this browser — use ${PASTE_KEYS}`, 'error');
+            updateStatus(t('status.pasteUnsupported', { keys: PASTE_KEYS }), 'error');
         } else {
             onAutoPasteEnabled(true); // asks the browser again, or shows how to unblock
         }
@@ -531,7 +543,7 @@ img { max-width: 100%; height: auto; }
 
     $('autoCopyNote').addEventListener('click', () => {
         if (output.value) copyToClipboard();
-        else updateStatus('Copying was refused by the browser — convert something, then click “Copy to clipboard”', 'error');
+        else updateStatus(t('status.copyRefused'), 'error');
     });
 
     window.addEventListener('focus', refreshClipboardAccess); // site settings may have changed meanwhile
@@ -539,8 +551,8 @@ img { max-width: 100%; height: auto; }
     function updatePlaceholder() {
         // "Click here to paste" only while auto-paste really works.
         inputDiv.dataset.placeholder = settings.autoPaste && clipAccess.read === 'ok'
-            ? 'Click here to paste…'
-            : `Click here and paste (${IS_MAC ? '⌘V' : 'Ctrl+V'})…`;
+            ? t('input.placeholderAuto')
+            : t('input.placeholder', { keys: IS_MAC ? '⌘V' : 'Ctrl+V' });
     }
 
     // -------------------------------------------------------------- controls
@@ -548,17 +560,41 @@ img { max-width: 100%; height: auto; }
     $('convertBtn').addEventListener('click', () => runConversion({ copy: settings.autoCopy }));
     $('copyBtn').addEventListener('click', () => copyToClipboard());
 
+    // "Clear all" can be undone (Undo in the status line, or Ctrl+Z / ⌘Z) until something new is pasted or typed.
+    let undoState = null;
+    const inputIsEmpty = () => !inputDiv.textContent.trim() && !inputDiv.querySelector('img, table');
+
+    function undoClear() {
+        if (!undoState) return;
+        const state = undoState;
+        undoState = null;
+        inputDiv.innerHTML = state.input;
+        if (state.converted) runConversion({ quiet: true });
+        updateStatus(t('status.restored'), 'success');
+        inputDiv.focus();
+    }
+
     $('clearBtn').addEventListener('click', () => {
+        undoState = inputIsEmpty() ? null : { input: inputDiv.innerHTML, converted };
         inputDiv.innerHTML = '';
         clearResults();
-        updateStatus('Cleared');
+        updateStatus(t('status.cleared'), '', undoState ? { label: t('status.undo'), run: undoClear } : null);
         inputDiv.focus();
+    });
+
+    document.addEventListener('keydown', e => {
+        if (!undoState || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+        const active = document.activeElement;
+        if (active && active !== inputDiv && /^(input|textarea|select)$/i.test(active.tagName)) return;
+        if (!inputIsEmpty()) return;
+        e.preventDefault();
+        undoClear();
     });
 
     autoCopyBox.addEventListener('change', () => {
         settings.autoCopy = autoCopyBox.checked;
         saveSettings();
-        updateStatus(settings.autoCopy ? 'Auto-copy enabled' : 'Auto-copy disabled');
+        updateStatus(t(settings.autoCopy ? 'status.autoCopyOn' : 'status.autoCopyOff'));
         renderClipboardAccess();
     });
 
@@ -566,7 +602,7 @@ img { max-width: 100%; height: auto; }
         settings.autoPaste = autoPasteBox.checked;
         updatePlaceholder();
         saveSettings();
-        updateStatus(settings.autoPaste ? 'Auto-paste enabled (click the empty input)' : 'Auto-paste disabled');
+        updateStatus(t(settings.autoPaste ? 'status.autoPasteOn' : 'status.autoPasteOff'));
         if (settings.autoPaste) onAutoPasteEnabled();
         else hidePasteHelp();
         renderClipboardAccess();
@@ -575,7 +611,7 @@ img { max-width: 100%; height: auto; }
     autoConvertBox.addEventListener('change', () => {
         settings.autoConvert = autoConvertBox.checked;
         saveSettings();
-        updateStatus(settings.autoConvert ? 'Auto-convert on paste enabled' : 'Auto-convert on paste disabled');
+        updateStatus(t(settings.autoConvert ? 'status.autoConvertOn' : 'status.autoConvertOff'));
     });
 
     for (const box of optionBoxes) {
@@ -591,7 +627,7 @@ img { max-width: 100%; height: auto; }
         renderSettings();
         saveSettings();
         if (converted) runConversion({ copy: settings.autoCopy });
-        else updateStatus('Options reset');
+        else updateStatus(t('status.optionsReset'));
     });
 
     previewNightBox.addEventListener('change', () => {
@@ -610,46 +646,8 @@ img { max-width: 100%; height: auto; }
     // ------------------------------------------------------- option tooltips
 
     // Each option shows a before/after picture (img/options/<option>.png,
-    // made with the real cleaner by scripts/option-previews.js).
-    const OPTION_TIPS = {
-        keepFonts: {
-            title: 'Keep fonts',
-            text: 'Keeps Word’s fonts (Calibri, Times New Roman…). Unchecked, the text uses the font of your Anki card.'
-        },
-        keepFontSizes: {
-            title: 'Keep font sizes',
-            text: 'Keeps Word’s font sizes. Unchecked, all the text uses the size of your Anki card.'
-        },
-        keepColors: {
-            title: 'Keep text colors',
-            text: 'Keeps the colors of the text. Unchecked, it gets the normal card color (also readable in night mode).'
-        },
-        keepHighlights: {
-            title: 'Keep highlights & backgrounds',
-            text: 'Keeps highlighter marks and shaded table cells. Unchecked, they are removed.'
-        },
-        keepBold: {
-            title: 'Keep bold',
-            text: 'Keeps bold text. Unchecked, it becomes normal text.'
-        },
-        keepItalic: {
-            title: 'Keep italic',
-            text: 'Keeps italic text. Unchecked, it becomes normal text.'
-        },
-        keepUnderline: {
-            title: 'Keep underline',
-            text: 'Keeps underlined text. Unchecked, it becomes normal text.'
-        },
-        keepParagraphSpacing: {
-            title: 'Keep space after paragraphs',
-            text: 'Word adds an 8 pt gap under every paragraph. Unchecked, the gap is removed for tighter cards, especially in table cells and lists.'
-        },
-        keepTableStyle: {
-            title: 'Keep Word table style',
-            text: 'Keeps tables exactly as in Word. Unchecked, every table gets an outer border and the full card width, so tables without borders stay readable.'
-        }
-    };
-
+    // made with the real cleaner by scripts/option-previews.js) and its
+    // explanation (opt.<option>.text in i18n.js).
     const tip = $('optionTip');
     const tipTitle = $('tipTitle');
     const tipText = $('tipText');
@@ -673,13 +671,11 @@ img { max-width: 100%; height: auto; }
 
     function showTip(label) {
         const key = label.querySelector('[data-option]').dataset.option;
-        const info = OPTION_TIPS[key];
-        if (!info) return;
         tipFor = label;
-        tipTitle.textContent = info.title;
-        tipText.textContent = info.text;
+        tipTitle.textContent = t(`opt.${key}`);
+        tipText.textContent = t(`opt.${key}.text`);
         setTipImage(`img/options/${key}.png`);
-        tipImg.alt = `Example: the same Word text with “${info.title}” unchecked (left) and checked (right).`;
+        tipImg.alt = t('tip.alt', { title: t(`opt.${key}`) });
         tip.hidden = false;
         placeTip(label);
     }
@@ -700,7 +696,7 @@ img { max-width: 100%; height: auto; }
     function preloadTipImages() {
         if (tipsPreloaded) return;
         tipsPreloaded = true;
-        for (const key of Object.keys(OPTION_TIPS)) {
+        for (const key of optionBoxes.map(box => box.dataset.option)) {
             const img = new Image();
             img.src = `img/options/${key}.png`;
             if (img.decode) img.decode().catch(() => { /* shown later anyway */ });
@@ -745,7 +741,12 @@ img { max-width: 100%; height: auto; }
     const ctFile = $('ctFile');
 
     function updateCardTypeButton() {
-        $('cardTypeName').textContent = cardType.name || (isDefault(cardType) ? 'Default card' : 'Custom card');
+        $('cardTypeName').textContent = cardType.name || t(isDefault(cardType) ? 'cardType.default' : 'cardType.custom');
+    }
+
+    /** Card type errors from cardtype.js, in the page's language. */
+    function cardTypeErrorText(err) {
+        return err && err.code ? t(`ct.err.${err.code}`, { field: err.field }) : String(err && err.message || err);
     }
 
     function showCardTypeError(message) {
@@ -759,7 +760,7 @@ img { max-width: 100%; height: auto; }
         const wanted = preferred === undefined ? ctField.value : preferred;
         ctField.replaceChildren(...names.map(name => new Option(name, name)));
         ctField.disabled = names.length === 0;
-        if (!names.length) ctField.append(new Option('(no field in the templates)', ''));
+        if (!names.length) ctField.append(new Option(t('ct.noField'), ''));
         ctField.value = names.includes(wanted) ? wanted : (names[0] || '');
     }
 
@@ -802,7 +803,7 @@ img { max-width: 100%; height: auto; }
         try {
             next = readCardTypeForm();
         } catch (err) {
-            showCardTypeError(err.message);
+            showCardTypeError(cardTypeErrorText(err));
             return;
         }
         cardType = next;
@@ -812,8 +813,8 @@ img { max-width: 100%; height: auto; }
         updateCardTypeButton();
         renderPreview(output.value);
         ctDialog.close();
-        if (!saved) updateStatus('Card type used, but this browser can’t remember it', 'error');
-        else updateStatus(isDefault(cardType) ? 'Preview uses Anki’s default card' : 'Card type saved', 'success');
+        if (!saved) updateStatus(t('status.cardTypeNotSaved'), 'error');
+        else updateStatus(t(isDefault(cardType) ? 'status.cardTypeDefault' : 'status.cardTypeSaved'), 'success');
     });
 
     // Import: a .json exported from this page, or a stylesheet (.css / .txt).
@@ -823,7 +824,7 @@ img { max-width: 100%; height: auto; }
         ctFile.value = '';
         if (!file) return;
         if (file.size > 1024 * 1024) {
-            showCardTypeError('This file is too big for a card type (1 MB max).');
+            showCardTypeError(t('ct.tooBig'));
             return;
         }
         const text = await file.text();
@@ -838,7 +839,7 @@ img { max-width: 100%; height: auto; }
             fillCardTypeForm(imported);
             if (!imported.name) ctName.value = file.name.replace(/\.json$/i, '').slice(0, 60);
         } catch (err) {
-            showCardTypeError(`Can’t read this file: ${err.message}`);
+            showCardTypeError(t('ct.cantRead', { error: cardTypeErrorText(err) }));
         }
     });
 
@@ -847,7 +848,7 @@ img { max-width: 100%; height: auto; }
         try {
             ct = readCardTypeForm();
         } catch (err) {
-            showCardTypeError(err.message);
+            showCardTypeError(cardTypeErrorText(err));
             return;
         }
         const blob = new Blob([JSON.stringify(ct, null, 2) + '\n'], { type: 'application/json' });
@@ -861,6 +862,36 @@ img { max-width: 100%; height: auto; }
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     });
 
+    // ------------------------------------------------------ black text help
+
+    // Black set in Word/Google Docs is unreadable in Anki's night mode. When
+    // the output still has some (the "Keep black text" option is on), a
+    // pop-up explains it and offers to make black automatic.
+    const blackHelp = $('blackHelp');
+    const BLACK_HELP_KEY = 'w2a.blackHelpDismissed'; // "Keep black" clicked: never ask again
+    let blackCount = 0;
+
+    function renderBlackHelp(count) {
+        blackCount = count;
+        const show = count > 0 && settings.options.keepBlackText && !storageGet(BLACK_HELP_KEY);
+        if (show) richText($('blackHelpText'), t('black.text', { option: t('opt.keepBlackText') }));
+        blackHelp.hidden = !show;
+    }
+
+    $('blackFix').addEventListener('click', () => {
+        settings.options.keepBlackText = false;
+        renderSettings();
+        saveSettings();
+        blackHelp.hidden = true;
+        if (converted) runConversion({ copy: settings.autoCopy, quiet: true });
+        updateStatus(t('status.blackAuto'), 'success');
+    });
+
+    $('blackKeep').addEventListener('click', () => {
+        storageSet(BLACK_HELP_KEY, '1');
+        blackHelp.hidden = true;
+    });
+
     // ----------------------------------------------------------------- theme
 
     const themeBtn = $('themeBtn');
@@ -871,8 +902,8 @@ img { max-width: 100%; height: auto; }
         if (theme === 'auto') delete document.documentElement.dataset.theme;
         else document.documentElement.dataset.theme = theme;
         $('themeIcon').textContent = THEME_ICONS[theme];
-        const label = `Theme: ${theme === 'auto' ? 'automatic' : theme}`;
-        themeBtn.setAttribute('aria-label', label + ' (click to change)');
+        const label = t('theme.label', { theme: t(`theme.${theme}`) });
+        themeBtn.setAttribute('aria-label', `${label} ${t('theme.change')}`);
         themeBtn.title = label;
     }
 
@@ -884,6 +915,63 @@ img { max-width: 100%; height: auto; }
         applyTheme(theme);
     });
 
+    // ----------------------------------------------------------- languages
+
+    const langSelect = $('langSelect');
+
+    /** Static texts: data-i18n (text), data-i18n-rich (**bold**), data-i18n-attr ("attr:key,attr:key"). */
+    function translatePage() {
+        for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+        for (const el of document.querySelectorAll('[data-i18n-rich]')) richText(el, t(el.dataset.i18nRich));
+        for (const el of document.querySelectorAll('[data-i18n-attr]')) {
+            for (const pair of el.dataset.i18nAttr.split(',')) {
+                const [attr, key] = pair.split(':');
+                el.setAttribute(attr, t(key));
+            }
+        }
+    }
+
+    function fillLangSelect() {
+        const auto = new Option(t('lang.auto', { lang: LANGS[browserLang()] }), 'auto');
+        const fixed = Object.entries(LANGS).map(([code, name]) => {
+            const option = new Option(name, code);
+            option.lang = code;
+            return option;
+        });
+        langSelect.replaceChildren(auto, ...fixed);
+        langSelect.value = langChoice;
+        $('langCode').textContent = lang.toUpperCase();
+    }
+
+    function applyLanguage() {
+        t = translator(lang);
+        document.documentElement.lang = lang;
+        document.title = t('app.title');
+        translatePage();
+        fillLangSelect();
+        updatePlaceholder();
+        renderClipboardAccess();
+        updateCardTypeButton();
+        applyTheme(theme);
+        renderImageWarning(imageCount);
+        if (!blackHelp.hidden) renderBlackHelp(blackCount);
+        if (!pasteHelp.hidden) showPasteHelp(pasteHelp.dataset.mode, true);
+    }
+
+    langSelect.addEventListener('change', () => {
+        langChoice = langSelect.value;
+        if (langChoice === 'auto') storageRemove(LANG_KEY);
+        else storageSet(LANG_KEY, langChoice);
+        lang = langChoice === 'auto' ? browserLang() : langChoice;
+        applyLanguage();
+    });
+
+    window.addEventListener('languagechange', () => {
+        if (langChoice !== 'auto') return;
+        lang = browserLang();
+        applyLanguage();
+    });
+
     // ------------------------------------------------------------------ init
 
     if (IS_MAC) {
@@ -892,6 +980,7 @@ img { max-width: 100%; height: auto; }
 
     loadSettings();
     renderSettings();
+    applyLanguage();
     updatePlaceholder();
     renderClipboardAccess();
     refreshClipboardAccess();

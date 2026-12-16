@@ -76,12 +76,22 @@ describe('full Word clipboard sample', () => {
         assert.doesNotMatch(html, /<span[^>]*><\/span>/);
     });
 
-    test('fake Word bullets and numbers become clean text', () => {
-        const texts = Array.from(doc.querySelectorAll('p')).map(p => p.textContent);
-        assert.ok(texts.includes('• Right atrium'), texts.join(' | '));
-        assert.ok(texts.includes('2. Second step'), texts.join(' | '));
+    test('fake Word bullets and numbers become real lists', () => {
+        const items = Array.from(doc.querySelectorAll('li')).map(li => `${li.parentElement.tagName}:${li.textContent}`);
+        assert.deepEqual(items, ['UL:Right atrium', 'OL:Second step']);
+        assert.match(html, /<ul style="text-align: left">/);
+        assert.equal(doc.querySelector('ol').getAttribute('start'), '2');
         assert.doesNotMatch(html, /Symbol/);
         assert.doesNotMatch(html, /Times New Roman/);
+        assert.doesNotMatch(html, /data-w2a|text-indent/);
+    });
+
+    test('keepListLayout: fake Word bullets and numbers stay clean text, as before', () => {
+        const old = dom(convert(fixture, { keepListLayout: true }).html);
+        const texts = Array.from(old.querySelectorAll('p')).map(p => p.textContent);
+        assert.ok(texts.includes('• Right atrium'), texts.join(' | '));
+        assert.ok(texts.includes('2. Second step'), texts.join(' | '));
+        assert.equal(old.querySelectorAll('ul, ol, li').length, 0);
     });
 
     test('duplicated line break of !supportLineBreakNewLine is removed', () => {
@@ -180,6 +190,147 @@ describe('cleaning options', () => {
     test('default options are frozen and all named keep…', () => {
         assert.ok(Object.isFrozen(DEFAULT_OPTIONS));
         for (const key of Object.keys(DEFAULT_OPTIONS)) assert.match(key, /^keep[A-Z]/);
+    });
+});
+
+// What Word puts on the clipboard for nested lists (Windows: conditional
+// comments; Word for Mac: only the mso-list:Ignore spans).
+const MARK = (font, marker) => `<![if !supportLists]><span style='font-family:${font}'><span style='mso-list:Ignore'>${marker}` +
+    `<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;&nbsp; </span></span></span><![endif]>`;
+const ITEM = (list, level, marker, text, font = 'Symbol') =>
+    `<p class=MsoListParagraphCxSpMiddle style='margin-left:${18 + 36 * level}.0pt;text-indent:-18.0pt;mso-list:${list} level${level} lfo1'>` +
+    `${MARK(font, marker)}${text}<o:p></o:p></p>\n`;
+const WORD_LISTS =
+    ITEM('l0', 1, '·', 'Heart') +
+    ITEM('l0', 2, 'o', 'Atria', '"Courier New"') +
+    ITEM('l0', 2, 'o', 'Ventricles', '"Courier New"') +
+    ITEM('l0', 1, '·', '<b>Lungs</b>') +
+    `<p class=MsoNormal>Between</p>\n` +
+    ITEM('l1', 1, '1.', 'First', 'Calibri') +
+    ITEM('l1', 2, 'a.', 'Sub', 'Calibri') +
+    ITEM('l1', 1, '2.', 'Second', 'Calibri') +
+    ITEM('l2', 1, 'iii.', 'Roman', 'Calibri');
+
+const TOP = 'text-align: left';
+
+describe('Word lists', () => {
+    test('nested bullets and numbers become nested <ul>/<ol>', () => {
+        const { html } = convert(WORD_LISTS);
+        const compact = html.replace(/\n/g, '');
+        assert.equal(compact,
+            `<ul style="${TOP}"><li>Heart<ul><li>Atria</li><li>Ventricles</li></ul></li><li><b>Lungs</b></li></ul>` +
+            '<p style="margin-bottom: 0">Between</p>' +
+            `<ol style="${TOP}"><li>First<ol type="a"><li>Sub</li></ol></li><li>Second</li></ol>` +
+            `<ol type="i" start="3" style="${TOP}"><li>Roman</li></ol>`);
+    });
+
+    test('Word for Mac (no conditional comments) gives the same lists', () => {
+        const mac = WORD_LISTS.replace(/<!\[if !supportLists\]>|<!\[endif\]>/g, '');
+        assert.equal(convert(mac).html, convert(WORD_LISTS).html);
+    });
+
+    test('keepListLayout keeps the typed markers in indented paragraphs', () => {
+        const { html } = convert(WORD_LISTS, { keepListLayout: true });
+        assert.doesNotMatch(html, /<(ul|ol|li)\b/);
+        assert.match(html, /<p style="margin-bottom: 0; margin-left: 54\.0pt; text-indent: -18\.0pt">•&nbsp;Heart<\/p>/);
+        assert.match(html, />◦&nbsp;Atria</);
+        assert.match(html, />a\.&nbsp;Sub</);
+    });
+
+    test('numbered headings stay headings', () => {
+        const { html } = convert(`<h1 style='mso-list:l0 level1 lfo1'>${MARK('Calibri', '1.')}Introduction</h1>`);
+        assert.match(html, /^<h1>1\.&nbsp;Introduction<\/h1>$/);
+    });
+
+    test('other bullets keep their symbol', () => {
+        const { html } = convert(ITEM('l0', 1, 'Ø', 'Arrow', 'Wingdings'));
+        assert.match(html, /<ul style="list-style-type: &quot;➢ &quot;; text-align: left"><li>Arrow<\/li>/);
+    });
+});
+
+// What Google Docs puts on the clipboard.
+const GDOCS = '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1234">' +
+    '<p dir="ltr" style="line-height:1.38;margin-top:0pt;margin-bottom:0pt;"><span style="font-size:11pt;font-family:Arial,sans-serif;' +
+    'color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;' +
+    'vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Plain </span><span style="font-size:11pt;color:#000000;' +
+    'background-color:transparent;font-weight:700;font-style:normal;">bold</span><span style="color:#ff0000;font-weight:400;' +
+    'font-style:italic;">red</span></p>' +
+    '<ul style="margin-top:0;margin-bottom:0;padding-inline-start:48px;"><li dir="ltr" style="list-style-type:disc;font-size:11pt;' +
+    'color:#000000;background-color:transparent;font-weight:400;" aria-level="1"><p dir="ltr" role="presentation" ' +
+    'style="line-height:1.38;margin-top:0pt;margin-bottom:0pt;"><span style="color:#000000;font-weight:400;">Item</span></p></li></ul>' +
+    '<div dir="ltr" style="margin-left:0pt;"><table style="border:none;border-collapse:collapse;"><tbody><tr>' +
+    '<td style="border-left:solid #000000 1pt;border-right:solid #000000 1pt;vertical-align:top;padding:5pt;">' +
+    '<p dir="ltr" style="line-height:1.2;margin-top:0pt;margin-bottom:0pt;"><span style="color:#000000;">Cell</span></p></td></tr></tbody></table></div></b>';
+
+describe('Google Docs', () => {
+    const { html, blackText } = convert(GDOCS);
+
+    test('the fake <b style="font-weight:normal"> wrapper is gone', () => {
+        assert.doesNotMatch(html, /<b\b[^>]*font-weight: normal|<b style/);
+        assert.match(html, /^<p/);
+    });
+
+    test('declarations that restate the default are dropped', () => {
+        assert.doesNotMatch(html, /font-weight: 400|font-style: normal|font-variant|text-decoration: none|vertical-align: baseline|white-space|transparent/);
+        assert.match(html, /<span style="font-weight: 700">bold<\/span>/);
+        assert.match(html, /<span style="color: #ff0000; font-style: italic">red<\/span>/);
+    });
+
+    test('list items are not wrapped in paragraphs', () => {
+        assert.match(html, /<li style="line-height: 1\.38">Item<\/li>/);
+    });
+
+    test('black text and borders follow the card color', () => {
+        assert.doesNotMatch(html, /#000000/);
+        assert.match(html, /border-left: solid currentColor 1pt/);
+        assert.equal(blackText, 0);
+    });
+});
+
+describe('black text', () => {
+    const sample = '<p style="color:black">a</p><p style="color:#000000">b</p><p style="color:rgb(0, 0, 0)">c</p>' +
+        '<p style="color:#2F5496">blue</p><table><tr><td style="border:solid black 1.0pt">d</td></tr></table>';
+
+    test('is automatic by default (readable in night mode)', () => {
+        const { html, blackText } = cleanWordHtml(sample);
+        assert.doesNotMatch(html, /black|#000000|rgb\(0/);
+        assert.match(html, /color: #2F5496/);
+        assert.match(html, /border: solid currentColor 1\.0pt/);
+        assert.equal(blackText, 0);
+    });
+
+    test('keepBlackText keeps it and reports it', () => {
+        const { html, blackText } = cleanWordHtml(sample, { keepBlackText: true });
+        assert.match(html, /color: black/);
+        assert.match(html, /color: #000000/);
+        assert.match(html, /border: solid black 1\.0pt/);
+        assert.equal(blackText, 4);
+    });
+
+    test('nothing to report when colors are not kept', () => {
+        const { blackText } = cleanWordHtml('<p style="color:black">a</p>', { keepBlackText: true, keepColors: false });
+        assert.equal(blackText, 0);
+    });
+});
+
+describe('Word compatibility of the default-value cleanup', () => {
+    test('"normal" that undoes an inherited style is kept', () => {
+        const { html } = cleanWordHtml(
+            '<h1><span style="font-weight:normal">light title</span></h1>' +
+            '<p style="font-weight:bold">B <span style="font-weight:normal">n</span></p>' +
+            '<p><i>I <span style="font-style:normal">n</span></i></p>' +
+            '<p><a href="https://x.org"><span style="text-decoration:none">link</span></a></p>' +
+            '<p><sup>2<span style="vertical-align:baseline">n</span></sup></p>');
+        assert.match(html, /<h1><span style="font-weight: normal">light title<\/span><\/h1>/);
+        assert.match(html, /B <span style="font-weight: normal">n<\/span>/);
+        assert.match(html, /<span style="font-style: normal">n<\/span>/);
+        assert.match(html, /<span style="text-decoration: none">link<\/span>/);
+        assert.match(html, /<span style="vertical-align: baseline">n<\/span>/);
+    });
+
+    test('table cell alignment and real bold are untouched', () => {
+        const { html } = cleanWordHtml('<table><tr><td style="vertical-align:baseline"><b>x</b></td></tr></table>');
+        assert.match(html, /<td style="vertical-align: baseline"><b>x<\/b><\/td>/);
     });
 });
 
