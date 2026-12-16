@@ -83,7 +83,7 @@ The other fields show as placeholders, like *(Front)*. The preview understands `
 
 **Images:** pictures copied from Word point to a temporary file on your computer, so they won't show up in Anki. The page warns you when that happens: copy each picture on its own in Word and paste it directly into the Anki field.
 
-**Safety:** pasted content is sanitized (no scripts, event handlers or `javascript:` links), the preview runs in a sandboxed frame, and a Content-Security-Policy lets only the site's own scripts run.
+**Safety:** pasted content is sanitized (no scripts, event handlers or `javascript:` links), the preview runs in a sandboxed frame, and a Content-Security-Policy lets only the site's own scripts run (plus Cloudflare Web Analytics, which Cloudflare adds to the page).
 
 ## Install as an app
 

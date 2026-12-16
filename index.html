@@ -11,8 +11,9 @@
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <!-- Only this site's own scripts may run (plus the theme script below, by its hash: update it with the script). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TMBuYtqW3UKPwNT1gXSzxETPNpWLSTEwRUMmcnN6Anw='; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob:; font-src 'self' https: data:; connect-src 'self'; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <!-- Only this site's own scripts may run (plus the theme script below, by its hash: update it with the script),
+         and Cloudflare Web Analytics, which Cloudflare adds to the page. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com 'sha256-TMBuYtqW3UKPwNT1gXSzxETPNpWLSTEwRUMmcnN6Anw='; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob:; font-src 'self' https: data:; connect-src 'self' https://cloudflareinsights.com; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <!-- Bump ?v= (and CACHE in sw.js) on every release so browsers never mix old and new files. -->
     <link rel="stylesheet" href="style.css?v=14">
     <script>
