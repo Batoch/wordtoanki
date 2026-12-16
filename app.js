@@ -445,7 +445,7 @@ img { max-width: 100%; height: auto; }
     // A switch that is on but can't work (the browser refuses the clipboard)
     // doesn't look on: its track is hatched, the knob waits in the middle with
     // a "!", and a note next to it says why (click it for what to do).
-    const clipAccess = { read: 'ok', write: 'ok' };
+    const clipAccess = { read: 'unknown', write: 'ok' }; // read: known once the browser answers
     let copyFailed = false;      // the last copy failed, even with the fallback
     let writePermission = null;
     const ACCESS_NOTES = {
@@ -483,7 +483,12 @@ img { max-width: 100%; height: auto; }
             clipAccess.read = 'unsupported';
         } else {
             const read = await clipboardPermission();
+            const before = clipAccess.read;
             clipAccess.read = !read || read.state === 'granted' ? 'ok' : read.state === 'denied' ? 'blocked' : 'pending';
+            // Access just allowed: the "denied" / "not allowed yet" line is out of date.
+            if (before !== 'ok' && clipAccess.read === 'ok' && status.textContent.startsWith('Clipboard access')) {
+                updateStatus('Clipboard access allowed — click the empty box to paste', 'success');
+            }
         }
         const write = await clipboardWritePermission();
         clipAccess.write = copyFailed || (write && write.state === 'denied') ? 'blocked' : 'ok';
@@ -510,6 +515,7 @@ img { max-width: 100%; height: auto; }
     function renderClipboardAccess() {
         renderAccess(autoCopyBox, $('autoCopyNote'), 'write', settings.autoCopy);
         renderAccess(autoPasteBox, $('autoPasteNote'), 'read', settings.autoPaste);
+        updatePlaceholder();
         const autoCopies = settings.autoCopy && clipAccess.write === 'ok';
         $('copyAutoBadge').hidden = !autoCopies;
         $('copyBtn').title = autoCopies ? 'The output is also copied automatically after each conversion' : '';
@@ -531,7 +537,8 @@ img { max-width: 100%; height: auto; }
     window.addEventListener('focus', refreshClipboardAccess); // site settings may have changed meanwhile
 
     function updatePlaceholder() {
-        inputDiv.dataset.placeholder = settings.autoPaste
+        // "Click here to paste" only while auto-paste really works.
+        inputDiv.dataset.placeholder = settings.autoPaste && clipAccess.read === 'ok'
             ? 'Click here to paste…'
             : `Click here and paste (${IS_MAC ? '⌘V' : 'Ctrl+V'})…`;
     }
