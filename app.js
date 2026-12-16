@@ -215,15 +215,150 @@ img { max-width: 100%; height: auto; }
         loadFromClipboardData(e.dataTransfer);
     });
 
+    // ------------------------------------------------------- auto-paste help
+
+    // Reading the clipboard needs the browser's permission. Chrome/Edge ask
+    // once (a prompt under the address bar) and remember; Firefox/Safari show
+    // a small "Paste" button next to the pointer at every paste. A pop-up
+    // points the user to the button to press.
+    const pasteHelp = $('pasteHelp');
+    const PASTE_HELP_KEY = 'w2a.pasteHelpSeen';
+    const PASTE_KEYS = IS_MAC ? '⌘V' : 'Ctrl+V';
+    let blockedHelpShown = false;
+    let watchedPermission = null;
+
+    const PASTE_HELP = {
+        prompt: {
+            title: 'Allow clipboard access',
+            text: 'Your browser is asking if this site may see what you copy: click **Allow** in its message (under the address bar on a computer). It’s only needed once.'
+        },
+        blocked: {
+            title: 'Clipboard access is blocked',
+            text: `Click the icon at the left of the address bar, set **Clipboard** to **Allow**, then reload the page. Until then, paste with **${PASTE_KEYS}**.`
+        },
+        pasteButton: {
+            title: 'One more click to paste',
+            text: 'When you click the empty box, your browser shows a small **Paste** button next to the pointer: click it to paste.'
+        }
+    };
+
+    /** Text with **bold** parts → DOM nodes (no HTML injection). */
+    function richText(el, text) {
+        el.replaceChildren(...text.split(/\*\*(.+?)\*\*/).map((part, i) => {
+            if (i % 2 === 0) return document.createTextNode(part);
+            const b = document.createElement('b');
+            b.textContent = part;
+            return b;
+        }));
+    }
+
+    function placePasteHelp(mode) {
+        pasteHelp.style.left = '';
+        pasteHelp.style.top = '';
+        if (mode !== 'pasteButton') return; // fixed at the top left, under the browser's address bar
+        // Under the input box, pointing up at it (never over the settings above).
+        const rect = inputDiv.getBoundingClientRect();
+        pasteHelp.dataset.arrow = 'up';
+        pasteHelp.style.left = `${Math.max(12, Math.min(rect.left + 16, window.innerWidth - pasteHelp.offsetWidth - 12)) + window.scrollX}px`;
+        pasteHelp.style.top = `${rect.bottom + 14 + window.scrollY}px`;
+    }
+
+    function showPasteHelp(mode) {
+        const info = PASTE_HELP[mode];
+        $('pasteHelpTitle').textContent = info.title;
+        richText($('pasteHelpText'), info.text);
+        pasteHelp.dataset.mode = mode;
+        pasteHelp.dataset.arrow = 'up';
+        pasteHelp.hidden = false;
+        placePasteHelp(mode);
+    }
+
+    function hidePasteHelp() {
+        pasteHelp.hidden = true;
+    }
+
+    /** PermissionStatus for reading the clipboard, or null where the browser has no such permission. */
+    async function clipboardPermission() {
+        try {
+            const status = await navigator.permissions.query({ name: 'clipboard-read' });
+            if (status !== watchedPermission) {
+                watchedPermission = status;
+                status.addEventListener('change', () => {
+                    if (status.state === 'granted' && !pasteHelp.hidden && pasteHelp.dataset.mode !== 'pasteButton') {
+                        hidePasteHelp();
+                        updateStatus('Clipboard access allowed — click the empty box to paste', 'success');
+                    }
+                });
+            }
+            return status;
+        } catch (e) {
+            return null; // Firefox, Safari: no lasting permission, a "Paste" button instead
+        }
+    }
+
+    /** First steps when the user turns auto-paste on. */
+    async function onAutoPasteEnabled() {
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+            updateStatus(`Auto-paste is not supported by this browser — use ${PASTE_KEYS}`, 'error');
+            return;
+        }
+        const permission = await clipboardPermission();
+        if (!permission) {
+            if (!storageGet(PASTE_HELP_KEY)) {
+                storageSet(PASTE_HELP_KEY, '1');
+                showPasteHelp('pasteButton');
+            }
+            return;
+        }
+        if (permission.state === 'granted') return;
+        if (permission.state === 'denied') {
+            blockedHelpShown = true;
+            updateStatus(`Clipboard access denied — use ${PASTE_KEYS}`, 'error');
+            showPasteHelp('blocked');
+            return;
+        }
+        // Ask right away, while the user is looking: the browser shows its prompt.
+        showPasteHelp('prompt');
+        try {
+            await navigator.clipboard.read(); // content ignored: this only asks for the permission
+            hidePasteHelp();
+            updateStatus('Clipboard access allowed — click the empty box to paste', 'success');
+        } catch (err) {
+            await afterClipboardRefused();
+        }
+    }
+
+    /** A clipboard read failed: explain how to unblock it if the permission is denied. */
+    async function afterClipboardRefused() {
+        const permission = await clipboardPermission();
+        if (permission && permission.state === 'denied') {
+            updateStatus(`Clipboard access denied — use ${PASTE_KEYS}`, 'error');
+            if (pasteHelp.dataset.mode === 'prompt' || !blockedHelpShown) {
+                blockedHelpShown = true;
+                showPasteHelp('blocked');
+            }
+            return;
+        }
+        if (!pasteHelp.hidden && pasteHelp.dataset.mode === 'prompt') hidePasteHelp();
+        if (permission) updateStatus('Clipboard access not allowed yet — click the empty box to ask again', 'error');
+    }
+
+    $('pasteHelpClose').addEventListener('click', hidePasteHelp);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pasteHelp.hidden) hidePasteHelp(); });
+    window.addEventListener('resize', () => { if (!pasteHelp.hidden) placePasteHelp(pasteHelp.dataset.mode); });
+
     // Auto-paste only when the box is empty, so a click to edit never overwrites the content.
     inputDiv.addEventListener('click', async () => {
         if (!settings.autoPaste || inputDiv.textContent.trim() || inputDiv.querySelector('img, table')) return;
         if (!navigator.clipboard || !navigator.clipboard.read) {
-            updateStatus('Auto-paste is not supported by this browser — use Ctrl+V', 'error');
+            updateStatus(`Auto-paste is not supported by this browser — use ${PASTE_KEYS}`, 'error');
             return;
         }
+        const permission = await clipboardPermission();
+        if (permission && permission.state === 'prompt') showPasteHelp('prompt');
         try {
             const items = await navigator.clipboard.read();
+            if (pasteHelp.dataset.mode === 'prompt') hidePasteHelp();
             for (const item of items) {
                 if (item.types.includes('text/html')) {
                     const html = await (await item.getType('text/html')).text();
@@ -238,7 +373,8 @@ img { max-width: 100%; height: auto; }
             }
             updateStatus('Clipboard is empty', 'error');
         } catch (err) {
-            updateStatus('Clipboard access denied — use Ctrl+V', 'error');
+            updateStatus(`Clipboard access denied — use ${PASTE_KEYS}`, 'error');
+            await afterClipboardRefused();
         }
     });
 
@@ -304,6 +440,8 @@ img { max-width: 100%; height: auto; }
         updatePlaceholder();
         saveSettings();
         updateStatus(settings.autoPaste ? 'Auto-paste enabled (click the empty input)' : 'Auto-paste disabled');
+        if (settings.autoPaste) onAutoPasteEnabled();
+        else hidePasteHelp();
     });
 
     autoConvertBox.addEventListener('change', () => {

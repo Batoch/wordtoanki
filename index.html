@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <!-- Bump ?v= (and CACHE in sw.js) on every release so browsers never mix old and new files. -->
-    <link rel="stylesheet" href="style.css?v=9">
+    <link rel="stylesheet" href="style.css?v=10">
     <script>
         // Apply the saved theme before the first paint (avoids a flash).
         try {
@@ -125,6 +125,13 @@
             <kbd class="mod-key">Ctrl</kbd> + <kbd>Enter</kbd> to convert
         </p>
 
+        <div class="paste-help" id="pasteHelp" role="dialog" aria-labelledby="pasteHelpTitle" aria-describedby="pasteHelpText" hidden>
+            <span class="paste-help-arrow" aria-hidden="true"></span>
+            <p class="paste-help-title" id="pasteHelpTitle"></p>
+            <p class="paste-help-text" id="pasteHelpText"></p>
+            <button type="button" class="btn btn-secondary" id="pasteHelpClose">Got it</button>
+        </div>
+
         <dialog class="dialog" id="cardTypeDialog" aria-labelledby="cardTypeTitle">
             <form id="cardTypeForm" method="dialog">
                 <h2 id="cardTypeTitle" tabindex="-1">Card type for the preview</h2>
@@ -183,8 +190,8 @@
         </footer>
     </main>
 
-    <script src="cleaner.js?v=9"></script>
-    <script src="cardtype.js?v=9"></script>
-    <script src="app.js?v=9"></script>
+    <script src="cleaner.js?v=10"></script>
+    <script src="cardtype.js?v=10"></script>
+    <script src="app.js?v=10"></script>
 </body>
 </html>

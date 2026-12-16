@@ -24,7 +24,7 @@ Once converted, the output follows any correction you make in the Input box, and
 | **auto** switch (on the Convert button) | Converts as soon as you paste. On by default. |
 | **Clear all** | Empties the input, output and preview. |
 | **Auto-copy output** | Copies the result to the clipboard after each conversion. On by default. |
-| **Auto-paste on click** | Clicking the empty Input box pastes the clipboard (the browser asks for permission once). |
+| **Auto-paste on click** | Clicking the empty Input box pastes the clipboard. When you turn it on, a pop-up points to the browser button to press: **Allow** in Chrome/Edge's prompt (asked once), or how to unblock the clipboard if it was refused; in Firefox/Safari, the small **Paste** button that appears next to the pointer. |
 | 🎴 **Card type** (preview) | Renders the preview with your own Anki card type (see below). |
 | **Night mode** (preview) | Shows the card as in Anki's night mode. |
 | 🌓 | Theme of the page: automatic, light or dark. |

@@ -591,6 +591,66 @@ kbd {
     color: var(--text-3);
 }
 
+/* ------------------------------------------------------------------ auto-paste help */
+/* Points at the browser's own button: its permission prompt under the
+   address bar (top left), or its "Paste" button over the input box. */
+.paste-help {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 30;
+    width: min(330px, calc(100vw - 28px));
+    padding: 14px 16px;
+    background: var(--surface);
+    color: var(--text);
+    border: 2px solid var(--paste);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+    font-size: 14px;
+    line-height: 1.45;
+    animation: paste-help-nudge 1.2s ease-in-out 3;
+}
+
+.paste-help[hidden] { display: none; }
+.paste-help[data-mode="pasteButton"] { position: absolute; animation: none; }
+
+.paste-help-arrow {
+    position: absolute;
+    left: 26px;
+    width: 16px;
+    height: 16px;
+    background: var(--surface);
+    border: 2px solid var(--paste);
+    transform: rotate(45deg);
+}
+
+.paste-help[data-arrow="up"] .paste-help-arrow { top: -10px; border-right: none; border-bottom: none; }
+.paste-help[data-arrow="down"] .paste-help-arrow { bottom: -10px; border-left: none; border-top: none; }
+
+.paste-help-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.paste-help-title::before { content: '📋 '; }
+
+.paste-help-text {
+    color: var(--text-2);
+    margin-bottom: 12px;
+}
+
+.paste-help .btn {
+    min-height: 34px;
+    min-width: 0;
+    padding: 6px 14px;
+    flex: none;
+}
+
+@keyframes paste-help-nudge {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(-4px, -6px); }
+}
+
 /* ------------------------------------------------------------------ card type */
 .preview-controls {
     display: inline-flex;
@@ -743,6 +803,9 @@ kbd {
     .keyboard-hint { display: none; }
 
     .dialog { padding: 16px; width: calc(100% - 16px); max-height: calc(100% - 16px); }
+    /* On phones the browser's prompt isn't under the address bar: no arrow */
+    .paste-help:not([data-mode="pasteButton"]) { left: 14px; right: 14px; width: auto; animation: none; }
+    .paste-help:not([data-mode="pasteButton"]) .paste-help-arrow { display: none; }
     .dialog-spacer { display: none; }
 }
 
