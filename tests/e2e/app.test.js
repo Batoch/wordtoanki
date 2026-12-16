@@ -43,8 +43,8 @@ describe('page', () => {
         const { context, page } = await openPage(browser, site);
         await paste(page, WORD);
         const output = await page.inputValue('#output');
-        assert.match(output, /<ul><li>Right atrium<\/li>/);
-        assert.match(output, /<ol start="2"><li>Second step<\/li>/);
+        assert.match(output, /<ul style="text-align: left"><li>Right atrium<\/li>/);
+        assert.match(output, /<ol start="2" style="text-align: left"><li>Second step<\/li>/);
         const preview = page.frameLocator('#preview');
         assert.equal(await preview.locator('ul li').first().textContent(), 'Right atrium');
         await context.close();
