@@ -39,7 +39,8 @@ test('every cleaning option in the page exists in the cleaner and has a pop-up p
 
 test('asset versions in index.html match the offline cache', () => {
     const versions = [...html.matchAll(/(?:href|src)="([\w./-]+)\?v=(\d+)"/g)];
-    assert.equal(versions.length, 3, 'style.css, cleaner.js and app.js are versioned');
+    assert.deepEqual(versions.map(v => v[1]).sort(), ['app.js', 'cardtype.js', 'cleaner.js', 'style.css'],
+        'every local stylesheet and script is versioned');
     const version = versions[0][2];
     for (const [, file, v] of versions) {
         assert.equal(v, version, `${file} has the same version`);

@@ -25,6 +25,7 @@ Once converted, the output follows any correction you make in the Input box, and
 | **Clear all** | Empties the input, output and preview. |
 | **Auto-copy output** | Copies the result to the clipboard after each conversion. On by default. |
 | **Auto-paste on click** | Clicking the empty Input box pastes the clipboard (the browser asks for permission once). |
+| 🎴 **Card type** (preview) | Renders the preview with your own Anki card type (see below). |
 | **Night mode** (preview) | Shows the card as in Anki's night mode. |
 | 🌓 | Theme of the page: automatic, light or dark. |
 
@@ -45,6 +46,22 @@ Every option says what to **keep** from Word: checked = kept as in Word, uncheck
 | Keep Word table style | ☐ | Every table gets an outer border and the full card width. |
 
 Your choices, and all the other settings, are remembered in your browser. **Reset to defaults** restores the table above.
+
+## Card type for the preview
+
+By default the preview uses Anki's **Basic** card. To see the result exactly as in your deck, click **🎴 Default card** above the preview:
+
+1. In Anki, open **Tools → Manage Note Types**, select your note type and click **Cards…**.
+2. Copy the **Front template**, **Back template** and **Styling** boxes into the matching boxes of the page.
+3. Choose the **field** that receives the converted HTML (the list is read from your templates) and the **side** to show (question or answer).
+4. **Save**: the preview now uses your templates and styling, and the page remembers it.
+
+The other fields show as placeholders, like *(Front)*. The preview understands `{{Field}}`, `{{FrontSide}}`, `{{#Field}}…{{/Field}}`, `{{^Field}}…{{/Field}}` and the `text:`, `cloze:`, `type:`, `hint:` and `tts` filters.
+
+- **Export** saves the card type as a `.json` file; **Import file…** loads such a file, or a `.css` file into Styling. Handy to move it to another browser or share it.
+- **Anki default** puts back the Basic card.
+- Only the preview changes: the converted HTML stays the same.
+- Scripts in templates don't run in the preview, and fonts or images from your Anki media folder can't be shown.
 
 ## What the cleaning always does
 
@@ -72,11 +89,12 @@ No build step: the site is plain HTML, CSS and JavaScript.
 |---|---|
 | `index.html`, `style.css` | Page and styles (light/dark theme, mobile layout) |
 | `cleaner.js` | Cleaning engine, without UI (used by the page, the tests and the picture script) |
+| `cardtype.js` | Renders Anki card templates (front/back + styling) for the preview |
 | `app.js` | Page logic: paste, settings, preview, clipboard, pop-ups, theme |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA: offline support, install, icons |
 | `img/options/` | Before/after pictures of the cleaning options |
 | `scripts/option-previews.js` | Regenerates those pictures with the real cleaner (needs Playwright) |
-| `tests/` | Tests of the cleaning engine (with a real Word clipboard sample) and of the page files' consistency |
+| `tests/` | Tests of the cleaning engine (with a real Word clipboard sample), of the card template rendering and of the page files' consistency |
 
 Serve it locally:
 
@@ -97,7 +115,7 @@ After changing the cleaner or an option, regenerate the pictures:
 node scripts/option-previews.js
 ```
 
-On every release, bump the version number in `index.html` (`?v=` after `style.css`, `cleaner.js`, `app.js`) and `CACHE` in `sw.js` to the same value, so browsers never mix old and new files. The tests check that they match.
+On every release, bump the version number in `index.html` (`?v=` after `style.css`, `cleaner.js`, `cardtype.js`, `app.js`) and `CACHE` in `sw.js` to the same value, so browsers never mix old and new files. The tests check that they match.
 
 ## Hosting
 

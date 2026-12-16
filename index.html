@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <!-- Bump ?v= (and CACHE in sw.js) on every release so browsers never mix old and new files. -->
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=9">
     <script>
         // Apply the saved theme before the first paint (avoids a flash).
         try {
@@ -106,11 +106,15 @@
             <div class="editor-section">
                 <div class="section-label">
                     <span id="previewLabel">👁️ Preview (Anki card)</span>
-                    <label class="switch small">
-                        <input type="checkbox" role="switch" id="previewNight">
-                        <span class="track" aria-hidden="true"></span>
-                        <span>Night mode</span>
-                    </label>
+                    <span class="preview-controls">
+                        <button type="button" class="chip-btn" id="cardTypeBtn" aria-haspopup="dialog"
+                                title="Card type used for the preview">🎴 <span id="cardTypeName">Default card</span></button>
+                        <label class="switch small">
+                            <input type="checkbox" role="switch" id="previewNight">
+                            <span class="track" aria-hidden="true"></span>
+                            <span>Night mode</span>
+                        </label>
+                    </span>
                 </div>
                 <iframe id="preview" title="Preview of the card in Anki" sandbox="" aria-labelledby="previewLabel"></iframe>
             </div>
@@ -121,13 +125,66 @@
             <kbd class="mod-key">Ctrl</kbd> + <kbd>Enter</kbd> to convert
         </p>
 
+        <dialog class="dialog" id="cardTypeDialog" aria-labelledby="cardTypeTitle">
+            <form id="cardTypeForm" method="dialog">
+                <h2 id="cardTypeTitle" tabindex="-1">Card type for the preview</h2>
+                <p class="dialog-help">
+                    Make the preview look like your real cards. In Anki, open
+                    <b>Tools → Manage Note Types</b>, select your note type, click <b>Cards…</b>
+                    and copy the <b>Front template</b>, <b>Back template</b> and <b>Styling</b> boxes below.
+                    Only the preview uses this: the converted HTML doesn’t change.
+                </p>
+
+                <label class="dialog-field"><span>Name <span class="optional">(optional)</span></span>
+                    <input type="text" id="ctName" maxlength="60" placeholder="e.g. Anatomy tables" autocomplete="off">
+                </label>
+                <label class="dialog-field"><span>Front template</span>
+                    <textarea id="ctFront" rows="3" spellcheck="false"></textarea>
+                </label>
+                <label class="dialog-field"><span>Back template</span>
+                    <textarea id="ctBack" rows="3" spellcheck="false"></textarea>
+                </label>
+                <label class="dialog-field"><span>Styling</span>
+                    <textarea id="ctCss" rows="6" spellcheck="false"></textarea>
+                </label>
+
+                <div class="dialog-row">
+                    <label class="dialog-field"><span>Field that gets the converted HTML</span>
+                        <select id="ctField"></select>
+                    </label>
+                    <label class="dialog-field"><span>Side to show</span>
+                        <select id="ctSide">
+                            <option value="front">Front (question)</option>
+                            <option value="back">Back (answer)</option>
+                        </select>
+                    </label>
+                </div>
+
+                <p class="dialog-note">
+                    Scripts in templates don’t run in the preview, and fonts or images from your Anki media folder can’t be shown.
+                </p>
+                <p class="dialog-error" id="ctError" role="alert" hidden></p>
+
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-secondary" id="ctImport">Import file…</button>
+                    <input type="file" id="ctFile" accept=".json,.css,.txt,application/json,text/css,text/plain" hidden>
+                    <button type="button" class="btn btn-secondary" id="ctExport">Export</button>
+                    <button type="button" class="btn btn-secondary" id="ctReset">Anki default</button>
+                    <span class="dialog-spacer"></span>
+                    <button type="button" class="btn btn-secondary" id="ctCancel">Cancel</button>
+                    <button type="submit" class="btn btn-save" id="ctSave">Save</button>
+                </div>
+            </form>
+        </dialog>
+
         <footer class="footer">
             Everything runs in your browser — nothing is uploaded.
             <a href="https://github.com/Batoch/wordtoanki">Source on GitHub</a>
         </footer>
     </main>
 
-    <script src="cleaner.js?v=8"></script>
-    <script src="app.js?v=8"></script>
+    <script src="cleaner.js?v=9"></script>
+    <script src="cardtype.js?v=9"></script>
+    <script src="app.js?v=9"></script>
 </body>
 </html>

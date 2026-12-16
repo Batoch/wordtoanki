@@ -3,6 +3,7 @@
     'use strict';
 
     const { cleanWordHtml, prepareClipboardHtml, textToHtml, DEFAULT_OPTIONS } = window.WordCleaner;
+    const { DEFAULT_CARD_TYPE, fieldNames, renderCard, normalizeCardType, isDefault } = window.CardType;
 
     const $ = id => document.getElementById(id);
     const inputDiv = $('input-div');
@@ -20,6 +21,7 @@
     const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
     const SETTINGS_KEY = 'w2a.settings';
     const THEME_KEY = 'w2a.theme';
+    const CARD_TYPE_KEY = 'w2a.cardType';
 
     // ------------------------------------------------------------- settings
 
@@ -36,8 +38,22 @@
     }
 
     function storageSet(key, value) {
-        try { localStorage.setItem(key, value); } catch (e) { /* private mode, blocked storage… */ }
+        try { localStorage.setItem(key, value); return true; } catch (e) { return false; /* private mode, full or blocked storage */ }
     }
+
+    function storageRemove(key) {
+        try { localStorage.removeItem(key); return true; } catch (e) { return false; }
+    }
+
+    function loadCardType() {
+        try {
+            const raw = storageGet(CARD_TYPE_KEY);
+            if (raw) return normalizeCardType(JSON.parse(raw));
+        } catch (e) { /* corrupted value: use the default */ }
+        return Object.assign({}, DEFAULT_CARD_TYPE);
+    }
+
+    let cardType = loadCardType();
 
     const RENAMED_OPTIONS = {
         removeFonts: 'keepFonts',
@@ -108,16 +124,20 @@
     function renderPreview(html) {
         const night = settings.previewNight;
         preview.classList.toggle('night', night);
-        // Same look as Anki's default card. The iframe is sandboxed (no scripts).
+        const body = renderCard(cardType, html);
+        const css = cardType.css.replace(/<\/style/gi, '<\\/style');
+        // Like Anki's reviewer: <body class="card"> + the card type's styling.
+        // The iframe is sandboxed: templates can't run scripts.
         preview.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; font-src https: data:; style-src 'unsafe-inline'">
 <style>
 html, body { margin: 0; }
-.card { font-family: arial; font-size: 20px; text-align: center; color: ${night ? '#fff' : '#000'};
-        background-color: ${night ? '#2f2f31' : '#fff'}; padding: 16px; min-height: 100vh; box-sizing: border-box; }
+body { padding: 16px; min-height: 100vh; box-sizing: border-box; overflow-wrap: break-word; }
 img { max-width: 100%; height: auto; }
-table { margin: 0 auto; }
-</style></head><body class="card${night ? ' nightMode night_mode' : ''}">${html}</body></html>`;
+.card.nightMode { color: #fff; background-color: #2f2f31; }
+</style>
+<style>${css}</style>
+</head><body class="card${night ? ' nightMode night_mode' : ''}"><div id="qa">${body}</div></body></html>`;
     }
 
     function renderImageWarning(count) {
@@ -444,6 +464,137 @@ table { margin: 0 auto; }
     window.addEventListener('scroll', () => { if (tipFor) placeTip(tipFor); }, { passive: true });
     window.addEventListener('resize', hideTip);
 
+    // ------------------------------------------------------------- card type
+
+    // The Anki card type (templates + styling) used to render the preview.
+    const ctDialog = $('cardTypeDialog');
+    const ctForm = $('cardTypeForm');
+    const ctName = $('ctName');
+    const ctFront = $('ctFront');
+    const ctBack = $('ctBack');
+    const ctCss = $('ctCss');
+    const ctField = $('ctField');
+    const ctSide = $('ctSide');
+    const ctError = $('ctError');
+    const ctFile = $('ctFile');
+
+    function updateCardTypeButton() {
+        $('cardTypeName').textContent = cardType.name || (isDefault(cardType) ? 'Default card' : 'Custom card');
+    }
+
+    function showCardTypeError(message) {
+        ctError.textContent = message;
+        ctError.hidden = !message;
+    }
+
+    /** Fill the field list from the templates, keeping `preferred` when it still exists. */
+    function refreshFieldList(preferred) {
+        const names = fieldNames({ front: ctFront.value, back: ctBack.value });
+        const wanted = preferred === undefined ? ctField.value : preferred;
+        ctField.replaceChildren(...names.map(name => new Option(name, name)));
+        ctField.disabled = names.length === 0;
+        if (!names.length) ctField.append(new Option('(no field in the templates)', ''));
+        ctField.value = names.includes(wanted) ? wanted : (names[0] || '');
+    }
+
+    function fillCardTypeForm(ct) {
+        ctName.value = ct.name;
+        ctFront.value = ct.front;
+        ctBack.value = ct.back;
+        ctCss.value = ct.css;
+        ctSide.value = ct.side;
+        refreshFieldList(ct.field);
+        showCardTypeError('');
+    }
+
+    function readCardTypeForm() {
+        return normalizeCardType({
+            name: ctName.value,
+            front: ctFront.value,
+            back: ctBack.value,
+            css: ctCss.value,
+            field: ctField.value,
+            side: ctSide.value
+        });
+    }
+
+    $('cardTypeBtn').addEventListener('click', () => {
+        fillCardTypeForm(cardType);
+        ctDialog.showModal();
+        // Start on the title, not in a text box (no keyboard popping up on phones).
+        $('cardTypeTitle').focus();
+    });
+
+    ctFront.addEventListener('input', () => refreshFieldList());
+    ctBack.addEventListener('input', () => refreshFieldList());
+    $('ctCancel').addEventListener('click', () => ctDialog.close());
+    $('ctReset').addEventListener('click', () => fillCardTypeForm(DEFAULT_CARD_TYPE));
+
+    ctForm.addEventListener('submit', e => {
+        e.preventDefault();
+        let next;
+        try {
+            next = readCardTypeForm();
+        } catch (err) {
+            showCardTypeError(err.message);
+            return;
+        }
+        cardType = next;
+        const saved = isDefault(cardType)
+            ? storageRemove(CARD_TYPE_KEY)
+            : storageSet(CARD_TYPE_KEY, JSON.stringify(cardType));
+        updateCardTypeButton();
+        renderPreview(output.value);
+        ctDialog.close();
+        if (!saved) updateStatus('Card type used, but this browser can’t remember it', 'error');
+        else updateStatus(isDefault(cardType) ? 'Preview uses Anki’s default card' : 'Card type saved', 'success');
+    });
+
+    // Import: a .json exported from this page, or a stylesheet (.css / .txt).
+    $('ctImport').addEventListener('click', () => ctFile.click());
+    ctFile.addEventListener('change', async () => {
+        const file = ctFile.files && ctFile.files[0];
+        ctFile.value = '';
+        if (!file) return;
+        if (file.size > 1024 * 1024) {
+            showCardTypeError('This file is too big for a card type (1 MB max).');
+            return;
+        }
+        const text = await file.text();
+        const looksJson = /\.json$/i.test(file.name) || /^\s*\{/.test(text);
+        if (!looksJson) {
+            ctCss.value = text;
+            showCardTypeError('');
+            return;
+        }
+        try {
+            const imported = normalizeCardType(JSON.parse(text));
+            fillCardTypeForm(imported);
+            if (!imported.name) ctName.value = file.name.replace(/\.json$/i, '').slice(0, 60);
+        } catch (err) {
+            showCardTypeError(`Can’t read this file: ${err.message}`);
+        }
+    });
+
+    $('ctExport').addEventListener('click', () => {
+        let ct;
+        try {
+            ct = readCardTypeForm();
+        } catch (err) {
+            showCardTypeError(err.message);
+            return;
+        }
+        const blob = new Blob([JSON.stringify(ct, null, 2) + '\n'], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        const slug = (ct.name || 'card-type').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        link.download = `${slug || 'card-type'}.json`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
+
     // ----------------------------------------------------------------- theme
 
     const themeBtn = $('themeBtn');
@@ -476,6 +627,7 @@ table { margin: 0 auto; }
     loadSettings();
     renderSettings();
     updatePlaceholder();
+    updateCardTypeButton();
     renderPreview('');
     inputDiv.focus();
 
