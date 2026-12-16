@@ -597,7 +597,9 @@ kbd {
 .paste-help {
     position: fixed;
     top: 14px;
-    left: 14px;
+    /* Arrow tip at about x = 165px: under the site-settings icon at the left
+       of Chrome/Edge's address bar (after back, forward, reload, home). */
+    left: 130px;
     z-index: 30;
     width: min(330px, calc(100vw - 28px));
     padding: 14px 16px;

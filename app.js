@@ -223,6 +223,7 @@ img { max-width: 100%; height: auto; }
     // points the user to the button to press.
     const pasteHelp = $('pasteHelp');
     const PASTE_HELP_KEY = 'w2a.pasteHelpSeen';
+    const PASTE_HELP_DISMISSED_KEY = 'w2a.pasteHelpDismissed'; // "Got it" clicked: never show it again
     const PASTE_KEYS = IS_MAC ? '⌘V' : 'Ctrl+V';
     let blockedHelpShown = false;
     let watchedPermission = null;
@@ -230,11 +231,11 @@ img { max-width: 100%; height: auto; }
     const PASTE_HELP = {
         prompt: {
             title: 'Allow clipboard access',
-            text: 'Your browser is asking if this site may see what you copy: click **Allow** in its message (under the address bar on a computer). It’s only needed once.'
+            text: 'Your browser is asking if this site may see what you copy: click **Allow** in its message, under the address bar. It’s only needed once.'
         },
         blocked: {
             title: 'Clipboard access is blocked',
-            text: `Click the icon at the left of the address bar, set **Clipboard** to **Allow**, then reload the page. Until then, paste with **${PASTE_KEYS}**.`
+            text: `Click the icon at the left of the address bar and set **Clipboard** to **Allow** (or click the crossed-out clipboard icon at the right of the address bar and choose **Always allow**), then reload the page. Until then, paste with **${PASTE_KEYS}**.`
         },
         pasteButton: {
             title: 'One more click to paste',
@@ -264,6 +265,7 @@ img { max-width: 100%; height: auto; }
     }
 
     function showPasteHelp(mode) {
+        if (storageGet(PASTE_HELP_DISMISSED_KEY)) return; // the status line still explains it
         const info = PASTE_HELP[mode];
         $('pasteHelpTitle').textContent = info.title;
         richText($('pasteHelpText'), info.text);
@@ -343,7 +345,10 @@ img { max-width: 100%; height: auto; }
         if (permission) updateStatus('Clipboard access not allowed yet — click the empty box to ask again', 'error');
     }
 
-    $('pasteHelpClose').addEventListener('click', hidePasteHelp);
+    $('pasteHelpClose').addEventListener('click', () => {
+        storageSet(PASTE_HELP_DISMISSED_KEY, '1');
+        hidePasteHelp();
+    });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pasteHelp.hidden) hidePasteHelp(); });
     window.addEventListener('resize', () => { if (!pasteHelp.hidden) placePasteHelp(pasteHelp.dataset.mode); });
 
