@@ -235,7 +235,7 @@ img { max-width: 100%; height: auto; }
         },
         blocked: {
             title: 'Clipboard access is blocked',
-            text: `Click the icon at the left of the address bar and set **Clipboard** to **Allow** (or click the crossed-out clipboard icon at the right of the address bar and choose **Always allow**), then reload the page. Until then, paste with **${PASTE_KEYS}**.`
+            text: `Click the crossed-out clipboard icon in the address bar, choose **Always allow**, click **Done**, then reload the page. Until then, paste with **${PASTE_KEYS}**.`
         },
         pasteButton: {
             title: 'One more click to paste',
@@ -253,10 +253,28 @@ img { max-width: 100%; height: auto; }
         }));
     }
 
+    // Chrome shows a crossed-out clipboard icon at the right end of its
+    // address bar once the clipboard is blocked. A page can't see the
+    // browser's toolbar, so its place is measured from the window's right
+    // edge on a standard Chrome window (it moves with the pinned extensions).
+    const BLOCKED_ICON_FROM_RIGHT = 624;
+    const pasteHelpArrow = pasteHelp.querySelector('.paste-help-arrow');
+    const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
+
     function placePasteHelp(mode) {
         pasteHelp.style.left = '';
         pasteHelp.style.top = '';
-        if (mode !== 'pasteButton') return; // fixed at the top left, under the browser's address bar
+        pasteHelpArrow.style.left = '';
+        if (mode === 'blocked' && !window.matchMedia('(max-width: 600px)').matches) {
+            const target = window.innerWidth - BLOCKED_ICON_FROM_RIGHT;
+            const width = pasteHelp.offsetWidth;
+            const left = clamp(target - width + 48, 12, window.innerWidth - width - 12);
+            pasteHelp.style.left = `${left}px`;
+            // Tip = bubble left + 2px border + arrow left + half its 16px width.
+            pasteHelpArrow.style.left = `${clamp(target - left - 10, 14, width - 32)}px`;
+            return;
+        }
+        if (mode !== 'pasteButton') return; // fixed at the top left, under the site-settings icon
         // Under the input box, pointing up at it (never over the settings above).
         const rect = inputDiv.getBoundingClientRect();
         pasteHelp.dataset.arrow = 'up';
@@ -264,8 +282,8 @@ img { max-width: 100%; height: auto; }
         pasteHelp.style.top = `${rect.bottom + 14 + window.scrollY}px`;
     }
 
-    function showPasteHelp(mode) {
-        if (storageGet(PASTE_HELP_DISMISSED_KEY)) return; // the status line still explains it
+    function showPasteHelp(mode, force = false) {
+        if (!force && storageGet(PASTE_HELP_DISMISSED_KEY)) return; // the status line still explains it
         const info = PASTE_HELP[mode];
         $('pasteHelpTitle').textContent = info.title;
         richText($('pasteHelpText'), info.text);
@@ -286,6 +304,7 @@ img { max-width: 100%; height: auto; }
             if (status !== watchedPermission) {
                 watchedPermission = status;
                 status.addEventListener('change', () => {
+                    refreshClipboardAccess();
                     if (status.state === 'granted' && !pasteHelp.hidden && pasteHelp.dataset.mode !== 'pasteButton') {
                         hidePasteHelp();
                         updateStatus('Clipboard access allowed — click the empty box to paste', 'success');
@@ -299,7 +318,7 @@ img { max-width: 100%; height: auto; }
     }
 
     /** First steps when the user turns auto-paste on. */
-    async function onAutoPasteEnabled() {
+    async function onAutoPasteEnabled(force = false) {
         if (!navigator.clipboard || !navigator.clipboard.read) {
             updateStatus(`Auto-paste is not supported by this browser — use ${PASTE_KEYS}`, 'error');
             return;
@@ -310,17 +329,18 @@ img { max-width: 100%; height: auto; }
                 storageSet(PASTE_HELP_KEY, '1');
                 showPasteHelp('pasteButton');
             }
+            refreshClipboardAccess();
             return;
         }
         if (permission.state === 'granted') return;
         if (permission.state === 'denied') {
             blockedHelpShown = true;
             updateStatus(`Clipboard access denied — use ${PASTE_KEYS}`, 'error');
-            showPasteHelp('blocked');
+            showPasteHelp('blocked', force);
             return;
         }
         // Ask right away, while the user is looking: the browser shows its prompt.
-        showPasteHelp('prompt');
+        showPasteHelp('prompt', force);
         try {
             await navigator.clipboard.read(); // content ignored: this only asks for the permission
             hidePasteHelp();
@@ -328,6 +348,7 @@ img { max-width: 100%; height: auto; }
         } catch (err) {
             await afterClipboardRefused();
         }
+        refreshClipboardAccess();
     }
 
     /** A clipboard read failed: explain how to unblock it if the permission is denied. */
@@ -341,6 +362,7 @@ img { max-width: 100%; height: auto; }
             }
             return;
         }
+        refreshClipboardAccess();
         if (!pasteHelp.hidden && pasteHelp.dataset.mode === 'prompt') hidePasteHelp();
         if (permission) updateStatus('Clipboard access not allowed yet — click the empty box to ask again', 'error');
     }
@@ -407,14 +429,106 @@ img { max-width: 100%; height: auto; }
         try {
             await navigator.clipboard.writeText(output.value);
             if (!quiet) updateStatus('✓ Copied!', 'success');
+            setCopyFailed(false);
         } catch (err) {
             // Fallback for browsers without the async clipboard API.
             output.focus();
             output.select();
             const ok = document.execCommand && document.execCommand('copy');
             updateStatus(ok ? '✓ Copied!' : 'Copy failed — select the output and copy it manually', ok ? 'success' : 'error');
+            setCopyFailed(!ok);
         }
     }
+
+    // ------------------------------------------- clipboard access indicators
+
+    // A switch that is on but can't work (the browser refuses the clipboard)
+    // doesn't look on: its track is hatched, the knob waits in the middle with
+    // a "!", and a note next to it says why (click it for what to do).
+    const clipAccess = { read: 'ok', write: 'ok' };
+    let copyFailed = false;      // the last copy failed, even with the fallback
+    let writePermission = null;
+    const ACCESS_NOTES = {
+        read: {
+            pending: ['Allow access', 'The browser hasn’t allowed this site to read the clipboard yet: click to ask'],
+            blocked: ['Access blocked', 'The browser blocks reading the clipboard: click to see how to unblock it'],
+            unsupported: ['Not supported', `This browser can’t read the clipboard: paste with ${PASTE_KEYS}`]
+        },
+        write: {
+            blocked: ['Copy blocked', 'The browser refused to copy the output: click to try again']
+        }
+    };
+
+    function setCopyFailed(failed) {
+        if (copyFailed === failed) return;
+        copyFailed = failed;
+        refreshClipboardAccess();
+    }
+
+    async function clipboardWritePermission() {
+        try {
+            const status = await navigator.permissions.query({ name: 'clipboard-write' });
+            if (status !== writePermission) {
+                writePermission = status;
+                status.addEventListener('change', refreshClipboardAccess);
+            }
+            return status;
+        } catch (e) {
+            return null; // Firefox, Safari: no such permission, copying works after a click or a paste
+        }
+    }
+
+    async function refreshClipboardAccess() {
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+            clipAccess.read = 'unsupported';
+        } else {
+            const read = await clipboardPermission();
+            clipAccess.read = !read || read.state === 'granted' ? 'ok' : read.state === 'denied' ? 'blocked' : 'pending';
+        }
+        const write = await clipboardWritePermission();
+        clipAccess.write = copyFailed || (write && write.state === 'denied') ? 'blocked' : 'ok';
+        renderClipboardAccess();
+    }
+
+    function renderAccess(box, note, kind, enabled) {
+        const state = enabled ? clipAccess[kind] : 'ok';
+        const label = box.closest('.switch');
+        const info = ACCESS_NOTES[kind][state];
+        if (!info) {
+            delete label.dataset.access;
+            note.hidden = true;
+            note.textContent = '';
+            return;
+        }
+        label.dataset.access = state;
+        note.dataset.access = state;
+        note.textContent = info[0];
+        note.title = info[1];
+        note.hidden = false;
+    }
+
+    function renderClipboardAccess() {
+        renderAccess(autoCopyBox, $('autoCopyNote'), 'write', settings.autoCopy);
+        renderAccess(autoPasteBox, $('autoPasteNote'), 'read', settings.autoPaste);
+        const autoCopies = settings.autoCopy && clipAccess.write === 'ok';
+        $('copyAutoBadge').hidden = !autoCopies;
+        $('copyBtn').title = autoCopies ? 'The output is also copied automatically after each conversion' : '';
+    }
+
+    $('autoPasteNote').addEventListener('click', () => {
+        if (clipAccess.read === 'unsupported') {
+            updateStatus(`Auto-paste is not supported by this browser — use ${PASTE_KEYS}`, 'error');
+        } else {
+            onAutoPasteEnabled(true); // asks the browser again, or shows how to unblock
+        }
+    });
+
+    $('autoCopyNote').addEventListener('click', () => {
+        if (output.value) copyToClipboard();
+        else updateStatus('Copying was refused by the browser — convert something, then click “Copy to clipboard”', 'error');
+    });
+
+    window.addEventListener('focus', refreshClipboardAccess); // site settings may have changed meanwhile
 
     function updatePlaceholder() {
         inputDiv.dataset.placeholder = settings.autoPaste
@@ -438,6 +552,7 @@ img { max-width: 100%; height: auto; }
         settings.autoCopy = autoCopyBox.checked;
         saveSettings();
         updateStatus(settings.autoCopy ? 'Auto-copy enabled' : 'Auto-copy disabled');
+        renderClipboardAccess();
     });
 
     autoPasteBox.addEventListener('change', () => {
@@ -447,6 +562,7 @@ img { max-width: 100%; height: auto; }
         updateStatus(settings.autoPaste ? 'Auto-paste enabled (click the empty input)' : 'Auto-paste disabled');
         if (settings.autoPaste) onAutoPasteEnabled();
         else hidePasteHelp();
+        renderClipboardAccess();
     });
 
     autoConvertBox.addEventListener('change', () => {
@@ -770,6 +886,8 @@ img { max-width: 100%; height: auto; }
     loadSettings();
     renderSettings();
     updatePlaceholder();
+    renderClipboardAccess();
+    refreshClipboardAccess();
     updateCardTypeButton();
     renderPreview('');
     inputDiv.focus();

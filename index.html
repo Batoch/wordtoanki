@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <!-- Bump ?v= (and CACHE in sw.js) on every release so browsers never mix old and new files. -->
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=12">
     <script>
         // Apply the saved theme before the first paint (avoids a flash).
         try {
@@ -32,16 +32,22 @@
 
         <section class="settings-bar" aria-label="Settings">
             <div class="toggles-wrapper">
-                <label class="switch">
-                    <input type="checkbox" role="switch" id="autoCopy" checked>
-                    <span class="track" aria-hidden="true"></span>
-                    <span>Auto-copy output</span>
-                </label>
-                <label class="switch switch-paste">
-                    <input type="checkbox" role="switch" id="autoPaste" aria-describedby="autoPasteHint">
-                    <span class="track" aria-hidden="true"></span>
-                    <span>Auto-paste on click</span>
-                </label>
+                <div class="toggle">
+                    <label class="switch">
+                        <input type="checkbox" role="switch" id="autoCopy" checked aria-describedby="autoCopyNote">
+                        <span class="track" aria-hidden="true"></span>
+                        <span>Auto-copy output</span>
+                    </label>
+                    <button type="button" class="access-note" id="autoCopyNote" hidden></button>
+                </div>
+                <div class="toggle">
+                    <label class="switch switch-paste">
+                        <input type="checkbox" role="switch" id="autoPaste" aria-describedby="autoPasteHint autoPasteNote">
+                        <span class="track" aria-hidden="true"></span>
+                        <span>Auto-paste on click</span>
+                    </label>
+                    <button type="button" class="access-note" id="autoPasteNote" hidden></button>
+                </div>
                 <span class="sr-only" id="autoPasteHint">When the input is empty, clicking it reads the clipboard.</span>
             </div>
             <div class="status" id="status" role="status" aria-live="polite">Ready</div>
@@ -100,7 +106,7 @@
                     <span class="size-info" id="sizeInfo"></span>
                 </div>
                 <textarea id="output" readonly spellcheck="false" placeholder="Converted HTML will appear here…"></textarea>
-                <button type="button" class="btn btn-copy" id="copyBtn">Copy to clipboard</button>
+                <button type="button" class="btn btn-copy" id="copyBtn">Copy to clipboard<span class="auto-badge" id="copyAutoBadge" hidden><span aria-hidden="true">⚡</span> Auto</span></button>
             </div>
 
             <div class="editor-section">
@@ -190,8 +196,8 @@
         </footer>
     </main>
 
-    <script src="cleaner.js?v=11"></script>
-    <script src="cardtype.js?v=11"></script>
-    <script src="app.js?v=11"></script>
+    <script src="cleaner.js?v=12"></script>
+    <script src="cardtype.js?v=12"></script>
+    <script src="app.js?v=12"></script>
 </body>
 </html>

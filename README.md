@@ -23,11 +23,13 @@ Once converted, the output follows any correction you make in the Input box, and
 | **Convert** | Cleans the input. `Ctrl` / `⌘` + `Enter` does the same. |
 | **auto** switch (on the Convert button) | Converts as soon as you paste. On by default. |
 | **Clear all** | Empties the input, output and preview. |
-| **Auto-copy output** | Copies the result to the clipboard after each conversion. On by default. |
+| **Auto-copy output** | Copies the result to the clipboard after each conversion. On by default. While it works, the **Copy to clipboard** button shows an **⚡ Auto** badge. |
 | **Auto-paste on click** | Clicking the empty Input box pastes the clipboard. When you turn it on, a pop-up points to the browser button to press: **Allow** in Chrome/Edge's prompt (asked once), or how to unblock the clipboard if it was refused; in Firefox/Safari, the small **Paste** button that appears next to the pointer. Click **Got it** and the pop-up never shows again (the status line still tells you if the clipboard is blocked). |
 | 🎴 **Card type** (preview) | Renders the preview with your own Anki card type (see below). |
 | **Night mode** (preview) | Shows the card as in Anki's night mode. |
 | 🌓 | Theme of the page: automatic, light or dark. |
+
+If the browser refuses the clipboard, a switch that is on doesn't look on: its track is hatched, the knob waits in the middle with a **!**, and a note next to it says why (**Allow access**, **Access blocked**, **Copy blocked**). Click the note to ask again or to see how to unblock it. In Chrome, the blocked pop-up points to the crossed-out clipboard icon at the right of the address bar.
 
 ## Cleaning options
 

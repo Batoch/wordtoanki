@@ -243,6 +243,54 @@ h1 {
     outline-offset: 2px;
 }
 
+/* On, but the browser refuses the clipboard: not shown as on. Hatched
+   track, knob in the middle with a "!", and a note that says why. */
+.switch[data-access] input:checked + .track {
+    background: repeating-linear-gradient(-45deg,
+        var(--switch-off) 0 5px,
+        color-mix(in srgb, var(--switch-off) 55%, var(--surface)) 5px 10px);
+}
+.switch[data-access] input:checked + .track::after {
+    transform: translateX(10px);
+    content: '!';
+    color: var(--warn-border);
+    font: 800 14px/20px system-ui, sans-serif;
+    text-align: center;
+}
+.switch[data-access="blocked"] input:checked + .track::after,
+.switch[data-access="unsupported"] input:checked + .track::after { color: var(--error); }
+.switch[data-access] > span:last-child { color: var(--text-3); }
+
+.toggle {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+}
+
+.access-note {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--warn-border);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    cursor: pointer;
+}
+.access-note::before { content: '⚠ '; }
+.access-note[data-access="blocked"],
+.access-note[data-access="unsupported"] {
+    border-color: var(--error);
+    background: color-mix(in srgb, var(--error) 10%, var(--surface));
+    color: var(--error);
+}
+.access-note:hover { filter: brightness(0.96); }
+.access-note:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.access-note[hidden] { display: none; }
+
 .switch.small .track { width: 34px; height: 18px; }
 .switch.small .track::after { width: 14px; height: 14px; }
 .switch.small input:checked + .track::after { transform: translateX(16px); }
@@ -473,6 +521,21 @@ h1 {
     color: #fff;
 }
 .btn-copy:hover { background: var(--copy-hover); }
+
+/* "Auto" badge: the output is copied by itself after each conversion */
+.auto-badge {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    vertical-align: 1px;
+}
+.auto-badge[hidden] { display: none; }
 
 /* Convert button + its "auto" switch, side by side in one pill */
 /* Same width as "Clear all"; the "auto" switch sits on the right and the
